@@ -5,7 +5,7 @@
      lalu diperbarui diam-diam di latar belakang.
    Biasanya file ini tidak perlu diubah. Kalau ingin membuang semua cache lama di
    perangkat pengguna, ganti angka VERSI. */
-const VERSI = "kgd-split-1";
+const VERSI = "kgd-split-2";
 const INTI = [
   "./",
   "index.html",
