@@ -326,7 +326,7 @@
     ["an", "Antartika"],
   ];
   const REGN = Object.fromEntries(REG);
-  const SECN = { A: "A · Negara PBB", B: "B · Wilayah teritorial" };
+  const SECN = { A: "A · Negara", B: "B · Wilayah teritorial" };
   const inSec = (e, sec) => (e.g === "un" || e.g === "obs" ? sec === "A" : sec === "B");
   const listFor = (k, reg) => {
     const m = MODES[k];
@@ -460,7 +460,7 @@
     }
     const nA = E.filter((e) => inSec(e, "A")).length,
       nB = E.filter((e) => inSec(e, "B")).length;
-    $("#subA").textContent = `${nA} negara: 193 anggota PBB + 2 negara pengamat (Vatikan, Palestina).`;
+    $("#subA").textContent = `${nA} negara`;
     $("#subB").textContent =
       `${nB} wilayah: dependen, otonom, separatis, bagian negara, dan pulau terpencil (daftar JetPunk + tambahan).`;
     renderStats();
@@ -1508,10 +1508,8 @@
     return (
       e.n +
       (Q.m.sec === "A"
-        ? " — bukan negara PBB"
-        : e.g === "obs"
-          ? " — negara pengamat PBB (bagian A)"
-          : " — negara anggota PBB")
+        ? " — wilayah (bagian B)"
+        : " — negara (bagian A)")
     );
   }
   function revealText(c) {
