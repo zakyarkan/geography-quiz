@@ -1808,6 +1808,11 @@
     $("#mIn").value = "";
     try {
       MAP = MAP || (await getJSON("map"));
+      if (!MAP.vbAll) MAP.vbAll = MAP.vb;
+      MAP.vb =
+        m.sec === "A"
+          ? [MAP.vbAll[0], MAP.vbAll[1], MAP.vbAll[2], MAP.hv[1] + MAP.hv[3] - MAP.vbAll[1]]
+          : MAP.vbAll;
       if (!MAP.p2d) MAP.p2d = [];
     } catch (err) {
       $("#mLoad").textContent = "Peta gagal dimuat. Muat ulang halaman.";
