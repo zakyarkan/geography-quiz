@@ -2,7 +2,7 @@
 
 A JetPunk-style geography quiz that runs in the browser, on both PC and phone. Name places on the map, type them from memory, find them by clicking, and guess flags, capitals and country shapes. Correct answers turn green, wrong ones red, and unanswered ones stay yellow.
 
-**▶ Play:** (https://zakyarkan.github.io/geography-quiz/#)
+**▶ Play:** (https://geoquiz.my.id/)
 
 ## What's inside
 
