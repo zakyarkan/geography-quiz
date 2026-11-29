@@ -609,6 +609,94 @@ body.mapmode #vMap {
     transition: none;
   }
 }
+/* ---------- mode Belajar ---------- */
+body.learnmode .top .stat,
+body.learnmode #giveBtn,
+body.learnmode .mleg {
+  display: none;
+}
+#board path.l {
+  fill: color-mix(in srgb, var(--q) 55%, var(--land));
+}
+.lcard {
+  position: absolute;
+  left: 12px;
+  top: 12px;
+  z-index: 3;
+  width: min(320px, calc(100% - 90px));
+  max-height: calc(100% - 24px);
+  overflow: auto;
+  background: var(--bg);
+  color: var(--ink);
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.18);
+  padding: 14px 16px 16px;
+  cursor: default;
+  touch-action: auto;
+  user-select: text;
+  -webkit-user-select: text;
+}
+.lcard .lx {
+  position: absolute;
+  right: 6px;
+  top: 6px;
+  width: 36px;
+  height: 36px;
+  border: 0;
+  border-radius: 8px;
+  background: none;
+  color: var(--mute);
+  font-size: calc(24px * var(--fs));
+  line-height: 1;
+  cursor: pointer;
+}
+.lcard .lx:hover {
+  background: var(--card);
+  color: var(--ink);
+}
+.lflag {
+  display: grid;
+  place-items: center;
+  height: 130px;
+  margin: 26px 0 12px;
+  padding: 10px;
+  border-radius: 10px;
+  background: var(--card);
+  color: var(--mute);
+  font-size: calc(14px * var(--fs));
+}
+.lflag img {
+  max-width: 100%;
+  max-height: 110px;
+  box-shadow: 0 0 0 1px var(--line);
+}
+.lcard h3 {
+  margin: 0 0 8px;
+  font-size: calc(22px * var(--fs));
+  line-height: 1.2;
+}
+.lcard dl {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 4px 12px;
+  margin: 0;
+  font-size: calc(15px * var(--fs));
+}
+.lcard dt {
+  color: var(--mute);
+}
+.lcard dd {
+  margin: 0;
+  font-weight: 500;
+}
+.lcard .lmu {
+  color: var(--mute);
+  font-weight: 400;
+}
+.lcard .lzoom {
+  margin-top: 12px;
+}
 .zoom {
   position: absolute;
   right: 10px;
@@ -909,6 +997,39 @@ body.mapmode #vMap {
 }
 
 @media (max-width: 600px) {
+  .lcard {
+    left: 8px;
+    right: 8px;
+    top: auto;
+    bottom: 8px;
+    width: auto;
+    max-height: 48%;
+    display: grid;
+    grid-template-columns: 104px 1fr;
+    gap: 0 12px;
+    align-items: start;
+    padding: 12px 40px 12px 12px;
+  }
+  .lflag {
+    height: 72px;
+    margin: 0;
+    padding: 6px;
+  }
+  .lflag img {
+    max-height: 60px;
+  }
+  .lcard h3 {
+    font-size: calc(19px * var(--fs));
+    margin-bottom: 4px;
+  }
+  .lcard dl {
+    font-size: calc(14px * var(--fs));
+  }
+  .lcard .lzoom {
+    margin-top: 8px;
+    min-height: 36px;
+    padding: 0 12px;
+  }
   :root {
     --fs: calc(var(--skala-huruf) * var(--skala-huruf-hp));
   }

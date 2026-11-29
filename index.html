@@ -31,6 +31,11 @@
   </div>
   <div class="wrap">
     <section class="sec">
+      <h2><b>i</b> Belajar</h2>
+      <p class="sub">Jelajahi peta tanpa kuis: klik negara atau wilayah untuk melihat bendera, nama, dan ibu kotanya.</p>
+      <div class="cards" id="cardsL"></div>
+    </section>
+    <section class="sec">
       <h2><b>A</b> Negara</h2>
       <p class="sub" id="subA"></p>
       <div class="chips" id="chipsA" role="group" aria-label="Filter benua bagian A"></div>
@@ -63,7 +68,7 @@
         <label class="btn" id="syUp" hidden>Muat file progres<input type="file" id="syFile" accept=".json,.txt,application/json,text/plain" hidden></label>
       </div>
     </section>
-    <p class="foot">Peta: proyeksi Miller, batas Natural Earth 1:10 juta (admin-0 dan admin-1). Bendera: svg-country-flags, flag-icons, region-flags, dan gambar dari kuis JetPunk “Territory flags” (bagian B). Ibu kota per November 2026 — mis. Guinea Khatulistiwa kini beribu kota Ciudad de la Paz. Progres, rekor, dan statistik tersimpan di browser masing-masing perangkat.</p>
+    <p class="foot">Peta: proyeksi Miller, batas Natural Earth 1:10 juta (admin-0 dan admin-1), dengan Krimea dimasukkan ke Ukraina, Dataran Tinggi Golan ke Suriah, dan Yerusalem Timur ke Palestina. Bendera: svg-country-flags, flag-icons, region-flags, dan gambar dari kuis JetPunk “Territory flags” (bagian B). Ibu kota per November 2026 — mis. Guinea Khatulistiwa kini beribu kota Ciudad de la Paz. Progres, rekor, dan statistik tersimpan di browser masing-masing perangkat.</p>
   </div>
 </main>
 
@@ -89,6 +94,7 @@
     </div>
     <div class="leg mleg"><span><i style="background:var(--q)"></i>Belum</span><span><i style="background:var(--ok)"></i>Benar</span><span><i style="background:var(--no)"></i>Salah</span></div>
     <div class="toast" id="toast" hidden></div>
+    <div class="lcard" id="lCard" hidden></div>
     <div class="load" id="mLoad">Memuat peta…</div>
   </div>
   <div class="bar">
@@ -101,6 +107,7 @@
       <button class="btn" type="button" id="mSkip" hidden>Lewati</button>
     </form>
     <div class="fb" id="mFb" aria-live="polite"></div>
+    <datalist id="lList"></datalist>
   </div>
 </section>
 

@@ -315,6 +315,25 @@
       ic: "cap",
     },
   };
+  const LEARN = {
+    "a-belajar": {
+      sec: "A",
+      kind: "map",
+      learn: 1,
+      t: "Belajar negara",
+      d: "Klik negara di peta untuk melihat bendera, nama, dan ibu kotanya. Bisa juga dicari lewat nama.",
+      ic: "learn",
+    },
+    "b-belajar": {
+      sec: "B",
+      kind: "map",
+      learn: 1,
+      t: "Belajar wilayah",
+      d: "Klik wilayah di peta untuk melihat bendera, nama, ibu kota, dan statusnya.",
+      ic: "learn",
+    },
+  };
+  Object.assign(MODES, LEARN);
   const REG = [
     ["all", "Semua"],
     ["af", "Afrika"],
@@ -350,6 +369,8 @@
     return (h ? h + ":" + String(m).padStart(2, "0") : m) + ":" + String(x).padStart(2, "0");
   };
   const ICONS = {
+    learn:
+      '<svg viewBox="0 0 52 52"><rect x="2" y="6" width="48" height="40" rx="9" fill="var(--sea)"/><path d="M8 17c4-5 11-6 15-3s3 8-1 10-3 7-7 8-9-3-8-7 0-5 1-8z" fill="var(--q)" stroke="var(--bord)" stroke-width="1"/><path d="M29 14c5-2 12 0 14 4s-1 6-4 6-3 4-6 5-6-2-6-6 0-8 2-9z" fill="var(--sel)" stroke="var(--bord)" stroke-width="1"/><rect x="24" y="27" width="22" height="15" rx="3" fill="var(--bg)" stroke="var(--ink)" stroke-width="1.4"/><rect x="27" y="30" width="7" height="5" fill="var(--no)"/><path d="M36 31h7M36 34.5h5M27 38.5h15" stroke="var(--mute)" stroke-width="1.6" stroke-linecap="round"/></svg>',
     map: '<svg viewBox="0 0 52 52"><rect x="2" y="6" width="48" height="40" rx="9" fill="var(--sea)"/><path d="M9 18c4-5 11-6 15-3s3 8-1 10-3 7-7 8-9-3-8-7 0-5 1-8z" fill="var(--q)" stroke="var(--bord)" stroke-width="1"/><path d="M29 15c5-2 12 0 14 4s-1 6-4 6-3 4-6 5-6-2-6-6 0-8 2-9z" fill="var(--ok)" stroke="var(--bord)" stroke-width="1"/><path d="M33 33c3-1 7 0 8 3s-2 5-5 5-5-2-5-4 0-3 2-4z" fill="var(--no)" stroke="var(--bord)" stroke-width="1"/></svg>',
     type: '<svg viewBox="0 0 52 52"><rect x="2" y="6" width="48" height="40" rx="9" fill="var(--sea)"/><path d="M8 15c4-4 10-5 14-2s2 7-2 9-3 6-7 6-7-3-6-7 0-4 1-6z" fill="var(--ok)" stroke="var(--bord)" stroke-width="1"/><path d="M28 13c5-2 12 0 14 4s-2 6-5 6-4 3-7 3-5-3-4-7 0-5 2-6z" fill="var(--ok)" stroke="var(--bord)" stroke-width="1"/><rect x="9" y="31" width="34" height="11" rx="3" fill="var(--bg)" stroke="var(--sel)" stroke-width="1.6"/><path d="M14 36.5h14" stroke="var(--ink)" stroke-width="2" stroke-linecap="round"/><path d="M31 33.5v6" stroke="var(--sel)" stroke-width="2" stroke-linecap="round"/></svg>',
     click:
@@ -384,7 +405,7 @@
       .slice(0, 20);
   }
   function renderStats() {
-    const keys = Object.keys(MODES).filter((k) => topWrong(k).length);
+    const keys = Object.keys(MODES).filter((k) => !MODES[k].learn && topWrong(k).length);
     const sel = $("#stSel");
     if (!keys.length) {
       $("#stBar").hidden = true;
@@ -444,7 +465,7 @@
             `<button type="button" class="chip" data-sec="${sec}" data-r="${r}" aria-pressed="${r === reg}">${t}<span>${r === "all" ? pool.length : pool.filter((e) => e.r === r).length}</span></button>`,
         )
         .join("");
-      const keys = Object.keys(MODES).filter((k) => MODES[k].sec === sec);
+      const keys = Object.keys(MODES).filter((k) => MODES[k].sec === sec && !MODES[k].learn);
       $("#cards" + sec).innerHTML = keys
         .map((k) => {
           const m = MODES[k],
@@ -458,9 +479,16 @@
         })
         .join("");
     }
+    $("#cardsL").innerHTML = Object.keys(LEARN)
+      .map((k) => {
+        const m = MODES[k],
+          n = E.filter((e) => inSec(e, m.sec)).length;
+        return `<a class="card" href="#${k}">${ICONS.learn}<h3>${m.sec} · ${m.t}</h3><p>${m.d}</p><div class="meta"><span><strong>${n}</strong> ${m.sec === "A" ? "negara" : "wilayah"}</span></div></a>`;
+      })
+      .join("");
     const nA = E.filter((e) => inSec(e, "A")).length,
       nB = E.filter((e) => inSec(e, "B")).length;
-    $("#subA").textContent = `${nA} negara`;
+    $("#subA").textContent = `${nA} negara (termasuk Vatikan, Palestina, Taiwan, dan Kosovo).`;
     $("#subB").textContent =
       `${nB} wilayah: dependen, otonom, separatis, bagian negara, dan pulau terpencil (daftar JetPunk + tambahan).`;
     renderStats();
@@ -971,7 +999,8 @@
   function newQuiz(key, reg, list, sv) {
     stopTimer();
     const st = {};
-    for (const c of list) st[c] = "q";
+    for (const c of list) st[c] = MODES[key].learn ? "l" : "q";
+    document.body.classList.toggle("learnmode", !!MODES[key].learn);
     Q = {
       key,
       reg,
@@ -998,7 +1027,11 @@
       Q.cur = sv.cur || null;
       Q.tries = sv.tries || 0;
     }
-    const sub = Q.practice
+    const sub = Q.m.learn
+      ? Q.m.sec === "A"
+        ? "Klik negara untuk melihat info"
+        : "Klik wilayah untuk melihat info"
+      : Q.practice
       ? "Latihan soal yang sering salah"
       : SECN[Q.m.sec] + (reg && reg !== "all" ? " · " + REGN[reg] : "");
     $("#qTitle").innerHTML = esc(Q.m.t) + "<small>" + esc(sub) + "</small>";
@@ -1375,7 +1408,7 @@
   const pts = new Map();
   let g = null;
   board.addEventListener("pointerdown", (e) => {
-    if (e.target.closest(".zoom")) return;
+    if (e.target.closest(".zoom, .lcard")) return;
     e.preventDefault();
     cancelAnimationFrame(anim);
     board.setPointerCapture(e.pointerId);
@@ -1455,6 +1488,7 @@
   board.addEventListener(
     "wheel",
     (e) => {
+      if (e.target.closest(".lcard")) return;
       e.preventDefault();
       const { L, T } = dims();
       const d = e.deltaMode === 1 ? e.deltaY * 32 : e.deltaY;
@@ -1505,6 +1539,7 @@
     if (NONQ[k]) return NONQ[k];
     if (!e) return "Wilayah lain";
     if (inSec(e, Q.m.sec)) return e.n + " — tidak termasuk kuis ini";
+    if (Q.m.learn) return e.n + (Q.m.sec === "A" ? " — ada di Belajar wilayah (B)" : " — ada di Belajar negara (A)");
     return (
       e.n +
       (Q.m.sec === "A"
@@ -1551,6 +1586,10 @@
       toast(nonQuizName(h.c));
       return;
     }
+    if (Q.m.learn) {
+      learnShow(h.c, false);
+      return;
+    }
     if (Q.st[h.c] !== "q") {
       toast(revealText(h.c));
       return;
@@ -1574,7 +1613,8 @@
       const h = entAt(e.clientX, e.clientY);
       const tip = $("#tip");
       let t = "";
-      if (h && h.quiz && Q.st[h.c] !== "q") t = revealText(h.c);
+      if (h && h.quiz && Q.m.learn) t = byC[h.c].n;
+      else if (h && h.quiz && Q.st[h.c] !== "q") t = revealText(h.c);
       else if (h && !h.quiz) t = nonQuizName(h.c);
       if (!t) {
         tip.hidden = true;
@@ -1619,6 +1659,7 @@
     inp.focus({ preventScroll: true });
   }
   function deselect() {
+    $("#lCard").hidden = true;
     if (!Q || !Q.sel) return;
     const c = Q.sel;
     Q.sel = null;
@@ -1627,6 +1668,13 @@
   }
   function setPrompt() {
     if (Q.done) return;
+    if (Q.m.learn) {
+      $("#mPrompt").textContent =
+        Q.m.sec === "A"
+          ? "Klik negara di peta untuk melihat bendera dan ibu kotanya, atau cari namanya di bawah."
+          : "Klik wilayah (atau lingkarannya) di peta untuk melihat info, atau cari namanya di bawah.";
+      return;
+    }
     if (Q.m.free) {
       $("#mPrompt").textContent =
         "Ketik nama " +
@@ -1653,6 +1701,10 @@
   $("#mForm").addEventListener("submit", (e) => {
     e.preventDefault();
     if (!Q || Q.done) return;
+    if (Q.m.learn) {
+      learnSearch(true);
+      return;
+    }
     if (Q.m.free) {
       freeCheck(true);
       return;
@@ -1736,6 +1788,7 @@
   }
   $("#mIn").addEventListener("input", () => {
     if (Q && Q.m.free) freeCheck(false);
+    else if (Q && Q.m.learn) learnSearch(false);
   });
   // click-on-map mode
   function nextClick(from) {
@@ -1795,10 +1848,20 @@
     const m = Q.m;
     $("#mIn").hidden = !!m.click;
     $("#mForm .pri").hidden = !!m.click;
-    $("#mCancel").hidden = !!(m.free || m.click);
-    $("#mRand").hidden = !!(m.free || m.click);
+    $("#mForm .pri").textContent = m.learn ? "Cari" : "Jawab";
+    $("#mCancel").hidden = !!(m.free || m.click || m.learn);
+    $("#mRand").hidden = !!(m.free || m.click || m.learn);
     $("#mSkip").hidden = !m.click;
-    $("#mIn").placeholder = m.free ? "Ketik nama di sini…" : "";
+    $("#mIn").placeholder = m.free
+      ? "Ketik nama di sini…"
+      : m.learn
+        ? m.sec === "A"
+          ? "Cari negara atau ibu kota…"
+          : "Cari wilayah atau ibu kota…"
+        : "";
+    $("#lCard").hidden = true;
+    if (m.learn) learnPrepare();
+    else $("#mIn").removeAttribute("list");
     if (m.click) {
       if (!Q.order) Q.order = shuffle(Q.list);
       if (!Q.cur || Q.st[Q.cur] !== "q") Q.cur = nextClick(null);
@@ -1808,6 +1871,7 @@
     $("#mIn").value = "";
     try {
       MAP = MAP || (await getJSON("map"));
+      // Bagian A tanpa Antartika: potong peta di bawah ±58° LS. Bagian B memakai peta penuh.
       if (!MAP.vbAll) MAP.vbAll = MAP.vb;
       MAP.vb =
         m.sec === "A"
@@ -1849,7 +1913,7 @@
     homeView();
     commit();
     $("#mLoad").hidden = true;
-    startTimer();
+    if (!m.learn) startTimer();
     if (!coarse && !m.click) $("#mIn").focus({ preventScroll: true });
   }
 
@@ -1857,6 +1921,21 @@
   let FLAGS = null,
     SHAPES = null,
     G = null;
+  async function loadFlags() {
+    if (FLAGS) return;
+    const a = await getJSON("flags");
+    if (FLAGS) return;
+    FLAGS = {};
+    for (const [c, r, s] of a)
+      FLAGS[c] = {
+        r,
+        url: s.startsWith("<")
+          ? URL.createObjectURL(new Blob([s], { type: "image/svg+xml" }))
+          : s.startsWith("data:")
+            ? s
+            : "data/" + s,
+      };
+  }
   function itemHTML(c, big) {
     if (Q.m.item === "flag") {
       const f = FLAGS[c];
@@ -1910,19 +1989,7 @@
     $("#gIn").value = "";
     $("#gPrompt").textContent = "";
     try {
-      if (Q.m.item === "flag" && !FLAGS) {
-        const a = await getJSON("flags");
-        FLAGS = {};
-        for (const [c, r, s] of a)
-          FLAGS[c] = {
-            r,
-            url: s.startsWith("<")
-              ? URL.createObjectURL(new Blob([s], { type: "image/svg+xml" }))
-              : s.startsWith("data:")
-                ? s
-                : "data/" + s,
-          };
-      }
+      if (Q.m.item === "flag") await loadFlags();
       if (Q.m.item === "shape" && !SHAPES) {
         const a = await getJSON("shapes");
         SHAPES = {};
@@ -1994,6 +2061,158 @@
     }
   });
 
+
+  /* ---------- mode Belajar: klik peta atau cari, tampilkan kartu info ---------- */
+  function learnPrepare() {
+    const sec = Q.m.sec,
+      pool = E.filter((e) => inSec(e, sec)).sort((a, b) => a.n.localeCompare(b.n, "id"));
+    const caps = new Map();
+    for (const e of pool)
+      for (const c of e.cap ? e.cap.split(" / ") : []) caps.set(c, (caps.has(c) ? caps.get(c) + ", " : "") + e.n);
+    $("#lList").innerHTML =
+      pool.map((e) => `<option value="${esc(e.n)}"></option>`).join("") +
+      [...caps]
+        .sort((a, b) => a[0].localeCompare(b[0], "id"))
+        .map(([c, n]) => `<option value="${esc(c)}" label="Ibu kota ${esc(n)}"></option>`)
+        .join("");
+    $("#mIn").setAttribute("list", "lList");
+    loadFlags().catch(() => {});
+  }
+  function learnShow(c, fly) {
+    const prev = Q.sel;
+    Q.sel = c;
+    if (prev && prev !== c) paint(prev);
+    paint(c);
+    for (const el of entCirc[c] || []) el.parentNode.appendChild(el);
+    $("#toast").hidden = true;
+    learnCard(c);
+    const onMap = (entPaths[c] && entPaths[c].length) || (entCirc[c] && entCirc[c].length);
+    if (fly && onMap) focusEnt(c);
+    if (!onMap) toast(byC[c].n + " tidak digambar di peta.");
+  }
+  async function learnCard(c) {
+    const e = byC[c],
+      card = $("#lCard");
+    const status = e.g === "ter" && e.o ? `<dt>Status</dt><dd>${esc(e.o)}</dd>` : "";
+    card.innerHTML =
+      `<button class="lx" type="button" aria-label="Tutup">×</button>` +
+      `<div class="lflag" id="lFlag">${e.f ? "" : '<span>Tidak ada bendera</span>'}</div>` +
+      `<div class="linfo"><h3>${esc(e.n)}</h3>` +
+      `<dl><dt>Ibu kota</dt><dd>${e.cap ? esc(e.cap) : '<span class="lmu">Tidak ada</span>'}</dd>${status}</dl>` +
+      ((entPaths[c] && entPaths[c].length) || (entCirc[c] && entCirc[c].length)
+        ? `<button class="btn lzoom" type="button">Perbesar di peta</button>`
+        : "") +
+      `</div>`;
+    card.hidden = false;
+    if (!e.f) return;
+    try {
+      await loadFlags();
+    } catch (err) {
+      return;
+    }
+    const f = FLAGS[c],
+      box = $("#lFlag");
+    if (!Q || Q.sel !== c || !box) return;
+    box.innerHTML = f ? `<img src="${f.url}" alt="Bendera ${esc(e.n)}">` : "<span>Tidak ada bendera</span>";
+  }
+  $("#lCard").addEventListener("click", (ev) => {
+    if (ev.target.closest(".lx")) deselect();
+    else if (ev.target.closest(".lzoom") && Q && Q.sel) focusEnt(Q.sel);
+  });
+  // cari: nama atau ibu kota, persis dulu, lalu salah ketik kecil, lalu awalan
+  function learnFind(text, exactOnly) {
+    const n = norm(text);
+    if (!n) return null;
+    const mine = (c) => byC[c] && inSec(byC[c], Q.m.sec);
+    let other = null;
+    for (const kind of ["name", "cap"]) {
+      const own = IDX[kind].owner.get(n);
+      if (!own) continue;
+      const hit = [...own].find(mine);
+      if (hit) return { c: hit, kind };
+      if (!other && kind === "name") other = [...own][0];
+    }
+    if (other) return { other };
+    if (exactOnly) return null;
+    const pool = E.filter((e) => inSec(e, Q.m.sec));
+    for (const kind of ["name", "cap"])
+      for (const e of pool) {
+        const r = judge(text, e.c, kind);
+        if (r && r.ok) return { c: e.c, kind };
+      }
+    if (n.length >= 3) {
+      const hits = pool.filter((e) =>
+        [...(IDX.name.sets[e.c] || []), ...(IDX.cap.sets[e.c] || [])].some((a) => a.startsWith(n)),
+      );
+      if (hits.length === 1) return { c: hits[0].c, kind: "name" };
+      if (hits.length > 1) return { many: hits.map((e) => e.n) };
+    }
+    return null;
+  }
+  let learnT = 0;
+  function learnGo(r) {
+    const inp = $("#mIn");
+    inp.value = "";
+    feedback(
+      $("#mFb"),
+      "ok",
+      r.kind === "cap"
+        ? `<b>${esc(byC[r.c].cap)}</b> adalah ibu kota <b>${esc(byC[r.c].n)}</b>`
+        : `<b>${esc(byC[r.c].n)}</b>`,
+    );
+    if (coarse) inp.blur();
+    learnShow(r.c, true);
+  }
+  function learnSearch(force) {
+    clearTimeout(learnT);
+    if (!Q || !Q.m.learn || !MAP) return;
+    const text = $("#mIn").value;
+    const r = learnFind(text, !force);
+    if (r && r.c) {
+      const n = norm(text);
+      const longer =
+        !force &&
+        E.some(
+          (e) =>
+            inSec(e, Q.m.sec) &&
+            [...(IDX.name.sets[e.c] || []), ...(IDX.cap.sets[e.c] || [])].some(
+              (a) => a.length > n.length && a.startsWith(n),
+            ),
+        );
+      if (longer) learnT = setTimeout(() => learnSearch(true), 900);
+      else learnGo(r);
+      return;
+    }
+    if (!force) return;
+    if (!text.trim()) return;
+    if (r && r.other) {
+      const o = byC[r.other];
+      const u = Q.m.sec === "A" && MAP.units.find((x) => x[0] === r.other && x[1] && Q.set.has(x[1]));
+      if (u) {
+        learnGo({ c: u[1], kind: "name" });
+        feedback($("#mFb"), "info", `<b>${esc(o.n)}</b> termasuk wilayah <b>${esc(byC[u[1]].n)}</b>. Infonya ada di Belajar wilayah (B).`);
+      } else
+        feedback(
+          $("#mFb"),
+          "info",
+          `<b>${esc(o.n)}</b> ada di ${Q.m.sec === "A" ? "Belajar wilayah (B)" : "Belajar negara (A)"}.`,
+        );
+      return;
+    }
+    if (r && r.many) {
+      feedback(
+        $("#mFb"),
+        "info",
+        "Ada beberapa yang cocok: " +
+          r.many.slice(0, 6).map(esc).join(", ") +
+          (r.many.length > 6 ? ", …" : "") +
+          " — ketik lebih lengkap.",
+      );
+      return;
+    }
+    feedback($("#mFb"), "info", "Tidak ditemukan. Coba ejaan lain, atau nama dalam bahasa Inggris.");
+  }
+
   /* ---------- routing ---------- */
   function begin(key, reg, list, sv) {
     closeModal();
@@ -2019,7 +2238,7 @@
       location.hash = "";
       return;
     }
-    const sv = reg === "latih" ? null : loadSave(key, reg, list);
+    const sv = reg === "latih" || MODES[key].learn ? null : loadSave(key, reg, list);
     if (sv) {
       if (!Q) {
         show("#menu");
