@@ -1,0 +1,2053 @@
+/* Kuis Geografi Dunia: logika kuis. Data negara ada di data/entities.json. */
+(async () => {
+  let E;
+  try {
+    const r = await fetch("data/entities.json");
+    if (!r.ok) throw new Error(r.status);
+    E = await r.json();
+  } catch (err) {
+    const msg =
+      location.protocol === "file:"
+        ? "Versi ini tidak bisa dibuka dengan klik dua kali. Buka lewat situs GitHub Pages-mu, atau di VS Code dengan Live Server (lihat BACA-SAYA.txt)."
+        : "Data kuis gagal dimuat. Periksa koneksi internet lalu muat ulang halaman.";
+    document.body.insertAdjacentHTML(
+      "afterbegin",
+      '<p style="margin:0;padding:16px 20px;background:#e1473a;color:#fff;font:16px system-ui">' +
+        msg +
+        "</p>",
+    );
+    return;
+  }
+  const NONQ = {
+    X_BJN: "Bajo Nuevo (sengketa)",
+    X_BRT: "Bir Tawil (tak bertuan)",
+    X_PFA: "Kepulauan Paracel (sengketa)",
+    X_PGA: "Kepulauan Spratly (sengketa)",
+    X_SCR: "Karang Scarborough (sengketa)",
+    X_SER: "Serranilla (sengketa)",
+    X_SPI: "Medan Es Patagonia Selatan (sengketa)",
+    X_ATC: "Kepulauan Ashmore dan Cartier (Australia)",
+    X_CSI: "Kepulauan Laut Koral (Australia)",
+    X_CLP: "Pulau Clipperton (Prancis)",
+  };
+  const byC = {};
+  for (const e of E) byC[e.c] = e;
+  const $ = (s) => document.querySelector(s);
+  const esc = (s) =>
+    String(s).replace(
+      /[&<>"']/g,
+      (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c],
+    );
+  /* storage: localStorage + per-key timestamps (kgd:meta) so devices can be reconciled */
+  const SYNCK = (k) =>
+    typeof k === "string" && (/^kgd:(best2|save):[A-Za-z0-9_@-]+$/.test(k) || k === "kgd:stats");
+  let META = {};
+  try {
+    META = JSON.parse(localStorage.getItem("kgd:meta")) || {};
+  } catch (e) {}
+  const saveMeta = () => {
+    try {
+      localStorage.setItem("kgd:meta", JSON.stringify(META));
+    } catch (e) {}
+  };
+  const SYNC = {
+    mode: "init",
+    col: null,
+    ready: false,
+    pend: new Set(),
+    busy: new Set(),
+    again: new Set(),
+    timer: 0,
+    last: 0,
+    err: "",
+  };
+  function touch(k) {
+    META[k] = Math.max(Date.now(), (META[k] || 0) + 1);
+    saveMeta();
+    syncQueue(k);
+  }
+  const store = {
+    get(k, d) {
+      try {
+        const v = localStorage.getItem(k);
+        return v == null ? d : JSON.parse(v);
+      } catch (e) {
+        return d;
+      }
+    },
+    set(k, v) {
+      const s = JSON.stringify(v);
+      try {
+        if (localStorage.getItem(k) === s) return;
+        localStorage.setItem(k, s);
+      } catch (e) {}
+      if (SYNCK(k)) touch(k);
+    },
+    del(k) {
+      try {
+        if (localStorage.getItem(k) == null) return;
+        localStorage.removeItem(k);
+      } catch (e) {}
+      if (SYNCK(k)) touch(k);
+    },
+  };
+  const coarse = matchMedia("(pointer: coarse)").matches;
+  const shuffle = (a) => {
+    a = a.slice();
+    for (let i = a.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [a[i], a[j]] = [a[j], a[i]];
+    }
+    return a;
+  };
+
+  /* ---------- text matching ---------- */
+  const STOPW = new Set([
+    "the",
+    "city",
+    "kota",
+    "islands",
+    "island",
+    "isles",
+    "kepulauan",
+    "pulau",
+    "and",
+    "dan",
+    "et",
+  ]);
+  const SUB = { saint: "st", sainte: "st", ste: "st", sankt: "st" };
+  function norm(s) {
+    s = String(s)
+      .toLowerCase()
+      .normalize("NFD")
+      .replace(/[̀-ͯ]/g, "")
+      .replace(/ß/g, "ss")
+      .replace(/ø/g, "o")
+      .replace(/œ/g, "oe")
+      .replace(/æ/g, "ae")
+      .replace(/[đð]/g, "d")
+      .replace(/ł/g, "l")
+      .replace(/ı/g, "i")
+      .replace(/['’‘ʻ`´]/g, "")
+      .replace(/&/g, " and ");
+    return s
+      .split(/[^a-z0-9]+/)
+      .filter(Boolean)
+      .map((w) => SUB[w] || w)
+      .filter((w) => !STOPW.has(w))
+      .join("");
+  }
+  function dl(a, b, max) {
+    const n = a.length,
+      m = b.length;
+    if (Math.abs(n - m) > max) return max + 1;
+    let p2 = null,
+      p = Array.from({ length: m + 1 }, (_, j) => j);
+    for (let i = 1; i <= n; i++) {
+      const c = [i];
+      let lo = i;
+      for (let j = 1; j <= m; j++) {
+        const cost = a[i - 1] === b[j - 1] ? 0 : 1;
+        let v = Math.min(p[j] + 1, c[j - 1] + 1, p[j - 1] + cost);
+        if (p2 && i > 1 && j > 1 && a[i - 1] === b[j - 2] && a[i - 2] === b[j - 1])
+          v = Math.min(v, p2[j - 2] + 1);
+        c[j] = v;
+        if (v < lo) lo = v;
+      }
+      if (lo > max) return max + 1;
+      p2 = p;
+      p = c;
+    }
+    return p[m];
+  }
+  const forced = (p, al) => [
+    p.concat(al.filter((a) => a[0] === "!").map((a) => a.slice(1))),
+    al.filter((a) => a[0] !== "!"),
+  ];
+  const nameList = (e) => forced([e.n, e.e], e.al);
+  const capList = (e) => (e.cap ? forced(e.cap.split(" / "), e.ca) : [[], []]);
+  function buildIndex(fn) {
+    const raw = {},
+      prim = {},
+      cnt = new Map();
+    for (const e of E) {
+      const [p, s] = fn(e);
+      const ps = new Set(p.map(norm).filter(Boolean));
+      const all = new Set([...ps, ...s.map(norm).filter(Boolean)]);
+      if (!all.size) continue;
+      raw[e.c] = all;
+      prim[e.c] = ps;
+      for (const n of all) {
+        if (!cnt.has(n)) cnt.set(n, new Set());
+        cnt.get(n).add(e.c);
+      }
+    }
+    const sets = {},
+      owner = new Map();
+    for (const c in raw) {
+      sets[c] = new Set([...raw[c]].filter((n) => prim[c].has(n) || cnt.get(n).size === 1));
+      for (const n of sets[c]) {
+        if (!owner.has(n)) owner.set(n, new Set());
+        owner.get(n).add(c);
+      }
+    }
+    return { sets, owner };
+  }
+  const IDX = { name: buildIndex(nameList), cap: buildIndex(capList) };
+  function judge(input, code, kind) {
+    const ix = IDX[kind],
+      n = norm(input);
+    if (!n) return null;
+    const mine = ix.sets[code] || new Set();
+    if (mine.has(n)) return { ok: true };
+    if (ix.owner.has(n)) return { ok: false };
+    let best = 9;
+    for (const a of mine) {
+      const t = a.length >= 12 ? 2 : a.length >= 5 ? 1 : 0;
+      if (!t) continue;
+      const d = dl(n, a, t);
+      if (d <= t && d < best) best = d;
+    }
+    if (best === 9) return { ok: false };
+    for (const [a, cs] of ix.owner) {
+      if (cs.has(code) || Math.abs(a.length - n.length) > best) continue;
+      if (dl(n, a, best) <= best) return { ok: false };
+    }
+    return { ok: true, fuzzy: true };
+  }
+  const label = (e) => (norm(e.e) === norm(e.n) ? e.n : e.n + " (" + e.e + ")");
+
+  /* ---------- modes, regions ---------- */
+  const MODES = {
+    "a-peta": {
+      sec: "A",
+      kind: "map",
+      ask: "name",
+      t: "Nama negara di peta",
+      d: "Klik negara di peta, lalu ketik namanya.",
+      ic: "map",
+    },
+    "a-ketik": {
+      sec: "A",
+      kind: "map",
+      ask: "name",
+      free: 1,
+      t: "Ketik bebas",
+      d: "Ketik nama negara apa saja tanpa klik — yang benar langsung hijau di peta.",
+      ic: "type",
+    },
+    "a-klik": {
+      sec: "A",
+      kind: "map",
+      ask: "name",
+      click: 1,
+      t: "Cari di peta",
+      d: "Nama negara ditampilkan, ketuk lokasinya. Tiga kesempatan per soal.",
+      ic: "click",
+    },
+    "a-bendera": {
+      sec: "A",
+      kind: "grid",
+      item: "flag",
+      ask: "name",
+      t: "Bendera negara",
+      d: "Semua bendera tampil acak — ketik namanya satu per satu.",
+      ic: "flag",
+    },
+    "a-ibukota": {
+      sec: "A",
+      kind: "map",
+      ask: "cap",
+      t: "Ibu kota negara",
+      d: "Klik negara di peta, ketik ibu kotanya. Nama negara tidak ditampilkan.",
+      ic: "cap",
+    },
+    "a-bentuk": {
+      sec: "A",
+      kind: "grid",
+      item: "shape",
+      ask: "name",
+      t: "Bentuk negara",
+      d: "Tebak negara dari bentuk perbatasannya, urutan acak.",
+      ic: "shape",
+    },
+    "b-peta": {
+      sec: "B",
+      kind: "map",
+      ask: "name",
+      t: "Nama wilayah di peta",
+      d: "Wilayah kecil dilingkari — perbesar peta ke lingkaran itu, lalu ketik namanya.",
+      ic: "map",
+    },
+    "b-ketik": {
+      sec: "B",
+      kind: "map",
+      ask: "name",
+      free: 1,
+      t: "Ketik bebas",
+      d: "Ketik nama wilayah apa saja tanpa klik — yang benar langsung hijau di peta.",
+      ic: "type",
+    },
+    "b-klik": {
+      sec: "B",
+      kind: "map",
+      ask: "name",
+      click: 1,
+      t: "Cari di peta",
+      d: "Nama wilayah ditampilkan, ketuk lokasinya. Tiga kesempatan per soal.",
+      ic: "click",
+    },
+    "b-bendera": {
+      sec: "B",
+      kind: "grid",
+      item: "flag",
+      ask: "name",
+      t: "Bendera wilayah",
+      d: "Bendera wilayah, daerah otonom, dan gerakan separatis — urutan acak.",
+      ic: "flag",
+    },
+    "b-ibukota": {
+      sec: "B",
+      kind: "map",
+      ask: "cap",
+      t: "Ibu kota wilayah",
+      d: "Klik wilayah di peta, ketik ibu kota / pusat pemerintahannya.",
+      ic: "cap",
+    },
+  };
+  const REG = [
+    ["all", "Semua"],
+    ["af", "Afrika"],
+    ["na", "Amerika Utara & Tengah"],
+    ["sa", "Amerika Selatan"],
+    ["as", "Asia"],
+    ["eu", "Eropa"],
+    ["oc", "Oseania"],
+    ["an", "Antartika"],
+  ];
+  const REGN = Object.fromEntries(REG);
+  const SECN = { A: "A · Negara PBB", B: "B · Wilayah teritorial" };
+  const inSec = (e, sec) => (e.g === "un" || e.g === "obs" ? sec === "A" : sec === "B");
+  const listFor = (k, reg) => {
+    const m = MODES[k];
+    return E.filter(
+      (e) =>
+        inSec(e, m.sec) &&
+        (!reg || reg === "all" || e.r === reg) &&
+        (m.kind !== "map" || e.m) &&
+        (m.ask !== "cap" || e.cap) &&
+        (m.item !== "flag" || e.f),
+    ).map((e) => e.c);
+  };
+  const slot = (k, reg) => k + "@" + (reg || "all");
+  const bestKey = (k, reg) => "kgd:best2:" + slot(k, reg);
+  const saveKey = (k, reg) => "kgd:save:" + slot(k, reg);
+  const fmt = (s) => {
+    s = Math.max(0, Math.round(s));
+    const h = Math.floor(s / 3600),
+      m = Math.floor(s / 60) % 60,
+      x = s % 60;
+    return (h ? h + ":" + String(m).padStart(2, "0") : m) + ":" + String(x).padStart(2, "0");
+  };
+  const ICONS = {
+    map: '<svg viewBox="0 0 52 52"><rect x="2" y="6" width="48" height="40" rx="9" fill="var(--sea)"/><path d="M9 18c4-5 11-6 15-3s3 8-1 10-3 7-7 8-9-3-8-7 0-5 1-8z" fill="var(--q)" stroke="var(--bord)" stroke-width="1"/><path d="M29 15c5-2 12 0 14 4s-1 6-4 6-3 4-6 5-6-2-6-6 0-8 2-9z" fill="var(--ok)" stroke="var(--bord)" stroke-width="1"/><path d="M33 33c3-1 7 0 8 3s-2 5-5 5-5-2-5-4 0-3 2-4z" fill="var(--no)" stroke="var(--bord)" stroke-width="1"/></svg>',
+    type: '<svg viewBox="0 0 52 52"><rect x="2" y="6" width="48" height="40" rx="9" fill="var(--sea)"/><path d="M8 15c4-4 10-5 14-2s2 7-2 9-3 6-7 6-7-3-6-7 0-4 1-6z" fill="var(--ok)" stroke="var(--bord)" stroke-width="1"/><path d="M28 13c5-2 12 0 14 4s-2 6-5 6-4 3-7 3-5-3-4-7 0-5 2-6z" fill="var(--ok)" stroke="var(--bord)" stroke-width="1"/><rect x="9" y="31" width="34" height="11" rx="3" fill="var(--bg)" stroke="var(--sel)" stroke-width="1.6"/><path d="M14 36.5h14" stroke="var(--ink)" stroke-width="2" stroke-linecap="round"/><path d="M31 33.5v6" stroke="var(--sel)" stroke-width="2" stroke-linecap="round"/></svg>',
+    click:
+      '<svg viewBox="0 0 52 52"><rect x="2" y="6" width="48" height="40" rx="9" fill="var(--sea)"/><path d="M8 16c4-5 11-6 15-3s3 8-1 10-3 7-7 8-9-3-8-7 0-5 1-8z" fill="var(--q)" stroke="var(--bord)" stroke-width="1"/><path d="M29 14c5-2 12 0 14 4s-1 6-4 6-3 4-6 5-6-2-6-6 0-8 2-9z" fill="var(--q)" stroke="var(--bord)" stroke-width="1"/><path d="M27 22l15 6-6 2.5 5 6.5-3 2.2-5-6.5-3.6 5.3z" fill="var(--bg)" stroke="var(--ink)" stroke-width="1.6" stroke-linejoin="round"/></svg>',
+    flag: '<svg viewBox="0 0 52 52"><rect x="9" y="5" width="3.5" height="43" rx="1.7" fill="var(--mute)"/><path d="M12.5 8h29l-5 8 5 8h-29z" fill="var(--no)"/><circle cx="24" cy="16" r="4" fill="#fff"/></svg>',
+    cap: '<svg viewBox="0 0 52 52"><path d="M26 4c-9 0-16 7-16 16 0 12 16 28 16 28s16-16 16-28c0-9-7-16-16-16z" fill="var(--sel)"/><path d="M26 12l2.6 5.3 5.8.8-4.2 4.1 1 5.8-5.2-2.7-5.2 2.7 1-5.8-4.2-4.1 5.8-.8z" fill="var(--q)"/></svg>',
+    shape:
+      '<svg viewBox="0 0 52 52"><rect x="2" y="2" width="48" height="48" rx="10" fill="var(--card)" stroke="var(--line)"/><path d="M14 13l9 3 6-4 8 5 1 7 5 4-4 8-7 2-3 6-6-3-6 1-3-7-4-5 3-6z" fill="none" stroke="var(--ink)" stroke-width="2.4" stroke-linejoin="round"/></svg>',
+  };
+
+  /* ---------- saved quizzes & statistics ---------- */
+  function loadSave(k, reg, list) {
+    const sv = store.get(saveKey(k, reg), null);
+    if (!sv || sv.v !== 2 || !sv.st || sv.n !== list.length || !list.every((c) => c in sv.st)) return null;
+    return sv;
+  }
+  let STATS = store.get("kgd:stats", {});
+  function stat(code, ok) {
+    if (!Q) return;
+    const t = (STATS[Q.key] = STATS[Q.key] || {});
+    const r = (t[code] = t[code] || [0, 0]);
+    r[1]++;
+    if (!ok) r[0]++;
+    store.set("kgd:stats", STATS);
+  }
+  function topWrong(k) {
+    const t = STATS[k] || {};
+    const valid = new Set(listFor(k, "all"));
+    return Object.entries(t)
+      .filter(([c, r]) => r[0] > 0 && valid.has(c))
+      .sort((a, b) => b[1][0] - a[1][0] || b[1][0] / b[1][1] - a[1][0] / a[1][1])
+      .slice(0, 20);
+  }
+  function renderStats() {
+    const keys = Object.keys(MODES).filter((k) => topWrong(k).length);
+    const sel = $("#stSel");
+    if (!keys.length) {
+      $("#stBar").hidden = true;
+      $("#stList").innerHTML =
+        '<li class="empty" style="border:0">Belum ada data. Mainkan kuis dulu — soal yang salah atau terlewat akan muncul di sini.</li>';
+      return;
+    }
+    $("#stBar").hidden = false;
+    const cur = keys.includes(sel.value)
+      ? sel.value
+      : keys.includes(store.get("kgd:stsel", ""))
+        ? store.get("kgd:stsel", "")
+        : keys[0];
+    sel.innerHTML = keys
+      .map(
+        (k) =>
+          `<option value="${k}"${k === cur ? " selected" : ""}>${MODES[k].sec} · ${esc(MODES[k].t)}</option>`,
+      )
+      .join("");
+    const m = MODES[cur];
+    $("#stList").innerHTML = topWrong(cur)
+      .map(([c, r]) => {
+        const e = byC[c];
+        const main = m.ask === "cap" ? `${esc(e.cap)} <small>— ${esc(e.n)}</small>` : esc(label(e));
+        return `<li><div>${main}</div><span>salah ${r[0]}× dari ${r[1]}</span></li>`;
+      })
+      .join("");
+  }
+  $("#stSel").addEventListener("change", () => {
+    store.set("kgd:stsel", $("#stSel").value);
+    renderStats();
+  });
+  let PRACTICE = null;
+  $("#stPlay").addEventListener("click", () => {
+    const k = $("#stSel").value;
+    if (!MODES[k]) return;
+    PRACTICE = { key: k, codes: topWrong(k).map((x) => x[0]) };
+    location.hash = slot(k, "latih");
+  });
+  $("#stReset").addEventListener("click", () => {
+    modal(
+      `<header><h2>Hapus statistik?</h2><p style="color:var(--mute);margin:8px 0 0">Semua catatan soal yang sering salah akan dihapus. Rekor dan kuis tersimpan tidak terpengaruh.</p></header><footer><button class="btn" data-act="close">Batal</button><button class="btn pri" data-act="stclear">Hapus</button></footer>`,
+    );
+  });
+
+  /* ---------- menu ---------- */
+  const REGSEL = { A: store.get("kgd:reg:A", "all"), B: store.get("kgd:reg:B", "all") };
+  function renderMenu() {
+    for (const sec of ["A", "B"]) {
+      const pool = E.filter((e) => inSec(e, sec));
+      const regs = REG.filter(([r]) => r === "all" || pool.some((e) => e.r === r));
+      if (!regs.some(([r]) => r === REGSEL[sec])) REGSEL[sec] = "all";
+      const reg = REGSEL[sec];
+      $("#chips" + sec).innerHTML = regs
+        .map(
+          ([r, t]) =>
+            `<button type="button" class="chip" data-sec="${sec}" data-r="${r}" aria-pressed="${r === reg}">${t}<span>${r === "all" ? pool.length : pool.filter((e) => e.r === r).length}</span></button>`,
+        )
+        .join("");
+      const keys = Object.keys(MODES).filter((k) => MODES[k].sec === sec);
+      $("#cards" + sec).innerHTML = keys
+        .map((k) => {
+          const m = MODES[k],
+            list = listFor(k, reg),
+            n = list.length;
+          if (!n) return "";
+          const b = store.get(bestKey(k, reg), null),
+            sv = loadSave(k, reg, list);
+          const ok = sv ? Object.values(sv.st).filter((v) => v === "ok").length : 0;
+          return `<a class="card" href="#${slot(k, reg)}">${ICONS[m.ic]}<h3>${m.t}</h3><p>${m.d}</p><div class="meta"><span><strong>${n}</strong> soal</span>${sv ? `<span class="res">Lanjutkan · ${ok}/${n}</span>` : ""}${b ? `<span>Rekor <strong>${b.s}/${b.n}</strong> · ${fmt(b.t)}</span>` : ""}</div></a>`;
+        })
+        .join("");
+    }
+    const nA = E.filter((e) => inSec(e, "A")).length,
+      nB = E.filter((e) => inSec(e, "B")).length;
+    $("#subA").textContent = `${nA} negara: 193 anggota PBB + 2 negara pengamat (Vatikan, Palestina).`;
+    $("#subB").textContent =
+      `${nB} wilayah: dependen, otonom, separatis, bagian negara, dan pulau terpencil (daftar JetPunk + tambahan).`;
+    renderStats();
+    syncUI();
+  }
+  document.addEventListener("click", (e) => {
+    const ch = e.target.closest(".chip");
+    if (!ch) return;
+    REGSEL[ch.dataset.sec] = ch.dataset.r;
+    store.set("kgd:reg:" + ch.dataset.sec, ch.dataset.r);
+    renderMenu();
+  });
+
+  /* ---------- sync between devices ---------- */
+  function mergeRaw(k, a, b) {
+    try {
+      const x = JSON.parse(a),
+        y = JSON.parse(b);
+      if (k.startsWith("kgd:best2:")) {
+        const xs = +x.s || 0,
+          ys = +y.s || 0,
+          xt = +x.t || 0,
+          yt = +y.t || 0;
+        return xs > ys || (xs === ys && (xt < yt || (xt === yt && a > b))) ? a : b;
+      }
+      if (k === "kgd:stats") {
+        const rx = +x._r || 0,
+          ry = +y._r || 0;
+        if (rx !== ry) return rx > ry ? a : b;
+        const o = {};
+        if (rx) o._r = rx;
+        const ms = [...new Set([...Object.keys(x), ...Object.keys(y)])].filter((m) => m !== "_r").sort();
+        for (const m of ms) {
+          const p = x[m] || {},
+            q = y[m] || {},
+            t = (o[m] = {});
+          for (const c of [...new Set([...Object.keys(p), ...Object.keys(q)])].sort()) {
+            const u = Array.isArray(p[c]) ? p[c] : [0, 0],
+              v = Array.isArray(q[c]) ? q[c] : [0, 0];
+            t[c] = [Math.max(+u[0] || 0, +v[0] || 0), Math.max(+u[1] || 0, +v[1] || 0)];
+          }
+        }
+        return JSON.stringify(o);
+      }
+    } catch (e) {}
+    return null;
+  }
+  /* bring one key in line with another copy (rRaw = JSON text or null for "deleted", rt = its timestamp) */
+  function reconcile(k, rRaw, rt) {
+    const lRaw = localStorage.getItem(k),
+      lt = META[k] || (lRaw != null ? 1 : 0);
+    let res = lRaw,
+      t = Math.max(lt, rt);
+    if (rRaw !== lRaw) {
+      const m = lRaw != null && rRaw != null ? mergeRaw(k, lRaw, rRaw) : null;
+      if (m != null) {
+        res = m;
+        if (m !== lRaw && m !== rRaw) t = Math.max(Date.now(), t + 1);
+      } else if (rt > lt || (rt === lt && (rRaw || "") > (lRaw || ""))) res = rRaw;
+      else t = lt;
+    }
+    const changed = res !== lRaw;
+    if (changed) {
+      try {
+        if (res == null) localStorage.removeItem(k);
+        else localStorage.setItem(k, res);
+      } catch (e) {}
+    }
+    if (META[k] !== t && (t || res != null)) META[k] = t;
+    return { changed, res, t };
+  }
+  function afterRemote() {
+    saveMeta();
+    STATS = store.get("kgd:stats", {});
+    if (!$("#menu").hidden) renderMenu();
+    else syncUI();
+  }
+  function syncQueue(k) {
+    if (!SYNC.col || !SYNC.ready) return;
+    SYNC.pend.add(k);
+    clearTimeout(SYNC.timer);
+    SYNC.timer = setTimeout(syncFlush, 1500);
+    syncUI();
+  }
+  function syncFlush() {
+    clearTimeout(SYNC.timer);
+    if (!SYNC.col || !SYNC.ready) return;
+    const ks = [...SYNC.pend];
+    SYNC.pend.clear();
+    ks.forEach((k) => pushKey(k, 0));
+  }
+  async function pushKey(k, tries) {
+    if (SYNC.busy.has(k)) {
+      SYNC.again.add(k);
+      return;
+    }
+    SYNC.busy.add(k);
+    syncUI();
+    let ok = false,
+      code = "";
+    try {
+      await SYNC.col.doc(k).set({ v: localStorage.getItem(k), t: META[k] || Date.now() });
+      ok = true;
+    } catch (e) {
+      code = (e && e.code) || "unavailable";
+    }
+    SYNC.busy.delete(k);
+    if (ok) {
+      SYNC.last = Date.now();
+      if (SYNC.mode !== "ok" && SYNC.mode !== "err") SYNC.mode = "ok";
+    } else if (tries < 2 && (code === "unavailable" || code === "resource_exhausted")) {
+      setTimeout(() => pushKey(k, tries + 1), 1200 + Math.random() * 2500 * (tries + 1));
+      return;
+    } else if (
+      code === "quota_exceeded" ||
+      code === "invalid_argument" ||
+      code === "revoked" ||
+      code === "not_granted" ||
+      code === "capability_disabled" ||
+      code === "capability_removed"
+    ) {
+      SYNC.mode = "err";
+      SYNC.err = code;
+    } else {
+      SYNC.pend.add(k);
+      SYNC.mode = "slow";
+      clearTimeout(SYNC.retryT);
+      SYNC.retryT = setTimeout(syncFlush, 20000);
+    }
+    if (SYNC.again.delete(k)) pushKey(k, 0);
+    else syncUI();
+  }
+  function onRemote(snap) {
+    let any = false;
+    const first = !SYNC.seen;
+    SYNC.seen = true;
+    const docs = first
+      ? snap.docs
+      : snap
+          .docChanges()
+          .filter((c) => c.type !== "removed")
+          .map((c) => c.doc);
+    for (const d of docs) {
+      const k = d.id;
+      if (!SYNCK(k)) continue;
+      const b = d.data() || {};
+      const rRaw = typeof b.v === "string" ? b.v : null,
+        rt = typeof b.t === "number" ? b.t : 0;
+      if (rRaw != null) {
+        try {
+          JSON.parse(rRaw);
+        } catch (e) {
+          continue;
+        }
+      }
+      const r = reconcile(k, rRaw, rt);
+      if (r.changed) any = true;
+      if (r.res !== rRaw) SYNC.pend.add(k);
+    }
+    if (!snap.metadata.fromCache && !SYNC.ready) {
+      SYNC.ready = true;
+      const have = new Set(snap.docs.map((d) => d.id));
+      for (let i = 0; i < localStorage.length; i++) {
+        const k = localStorage.key(i);
+        if (SYNCK(k) && !have.has(k)) SYNC.pend.add(k);
+      }
+    }
+    if (!snap.metadata.fromCache) {
+      clearTimeout(SYNC.slowT);
+      SYNC.last = Date.now();
+      if (SYNC.mode !== "err") SYNC.mode = "ok";
+    }
+    if (any) afterRemote();
+    else {
+      saveMeta();
+      syncUI();
+    }
+    if (SYNC.ready && SYNC.pend.size) syncFlush();
+  }
+  async function syncInit() {
+    let c = window.claude;
+    for (let i = 0; i < 20 && !window.__KGD_STANDALONE && !(c && typeof c.use === "function"); i++) {
+      await new Promise((r) => setTimeout(r, 250));
+      c = window.claude;
+    }
+    if (!(c && typeof c.use === "function")) {
+      SYNC.mode = "local";
+      syncUI();
+      return;
+    }
+    SYNC.mode = "connecting";
+    syncUI();
+    let db = null,
+      uid = null;
+    try {
+      const [d, u] = await Promise.all([c.use("db"), c.use("user")]);
+      db = d;
+      uid = u && typeof u.id === "function" ? await u.id() : null;
+    } catch (e) {}
+    if (!db || !uid) {
+      SYNC.mode = "off";
+      syncUI();
+      return;
+    }
+    try {
+      SYNC.col = db.collection("data/users/" + uid);
+    } catch (e) {
+      SYNC.mode = "off";
+      syncUI();
+      return;
+    }
+    SYNC.slowT = setTimeout(() => {
+      if (!SYNC.ready) {
+        SYNC.mode = "slow";
+        syncUI();
+      }
+    }, 10000);
+    SYNC.col.onSnapshot(onRemote, (e) => {
+      clearTimeout(SYNC.slowT);
+      SYNC.mode = "err";
+      SYNC.err = (e && e.code) || "";
+      syncUI();
+    });
+  }
+  function ago(t) {
+    const s = (Date.now() - t) / 1000;
+    return s < 60
+      ? "baru saja"
+      : s < 3600
+        ? Math.floor(s / 60) + " menit lalu"
+        : s < 86400
+          ? Math.floor(s / 3600) + " jam lalu"
+          : new Date(t).toLocaleDateString("id-ID");
+  }
+  function syncUI() {
+    const dot = $("#syDot"),
+      txt = $("#syTxt");
+    if (!dot) return;
+    const busy = SYNC.pend.size + SYNC.busy.size;
+    const M = {
+      init: ["wait", "Memeriksa…"],
+      connecting: ["wait", "Menghubungkan ke akun Claude…"],
+      ok: [
+        "ok",
+        busy
+          ? "Tersinkron dengan akun Claude · menyimpan…"
+          : "Tersinkron dengan akun Claude" + (SYNC.last ? " · diperbarui " + ago(SYNC.last) : ""),
+      ],
+      slow: [
+        "warn",
+        "Belum tersambung. Progres tetap tersimpan di perangkat ini dan dikirim begitu koneksi kembali.",
+      ],
+      off: [
+        "warn",
+        "Sinkron otomatis tidak tersedia di tampilan ini (pastikan sudah masuk ke akun Claude). Progres tetap tersimpan di perangkat ini.",
+      ],
+      err: [
+        "bad",
+        "Sinkron terhenti" +
+          (SYNC.err === "quota_exceeded" ? " karena kapasitas penyimpanan penuh" : "") +
+          ". Progres tetap tersimpan di perangkat ini — muat ulang halaman untuk mencoba lagi.",
+      ],
+      local: ["off", "Progres tersimpan di browser perangkat ini."],
+    }[SYNC.mode] || ["off", ""];
+    dot.className = "sydot " + M[0];
+    txt.textContent = M[1];
+    const standalone = SYNC.mode === "local";
+    $("#sySub").textContent = standalone
+      ? "Progres tersimpan di browser masing-masing perangkat. Untuk memindahkannya ke HP atau PC lain, salin kodenya (atau unduh file), lalu tempel di perangkat tujuan. Data digabung — rekor terbaik dan catatan terbaru yang dipakai."
+      : "Buka kuis ini di HP dan PC dengan akun Claude yang sama: rekor, kuis yang belum selesai, dan statistik ikut tersinkron otomatis. Kode progres di bawah berguna untuk memindahkan data ke versi mandiri (file ZIP) atau sebaliknya.";
+    $("#syDl").hidden = $("#syUp").hidden = !standalone;
+  }
+  setInterval(() => {
+    if (!$("#menu").hidden) syncUI();
+  }, 30000);
+  addEventListener("pagehide", () => syncFlush());
+  document.addEventListener("visibilitychange", () => {
+    if (document.visibilityState === "hidden") syncFlush();
+  });
+
+  /* manual transfer: code or file */
+  const b64e = (u8) => {
+    let s = "";
+    for (let i = 0; i < u8.length; i += 0x8000)
+      s += String.fromCharCode.apply(null, u8.subarray(i, i + 0x8000));
+    return btoa(s);
+  };
+  const b64d = (s) => Uint8Array.from(atob(s), (c) => c.charCodeAt(0));
+  function packJSON() {
+    saveQ();
+    const d = {};
+    for (let i = 0; i < localStorage.length; i++) {
+      const k = localStorage.key(i);
+      if (SYNCK(k)) d[k] = [localStorage.getItem(k), META[k] || 1];
+    }
+    for (const k in META) if (SYNCK(k) && !(k in d) && k.startsWith("kgd:save:")) d[k] = [null, META[k]];
+    return JSON.stringify({ app: "kgd", v: 1, at: Date.now(), d });
+  }
+  async function toCode(json) {
+    const bytes = new TextEncoder().encode(json);
+    if (typeof CompressionStream === "function") {
+      try {
+        const buf = await new Response(
+          new Blob([bytes]).stream().pipeThrough(new CompressionStream("deflate-raw")),
+        ).arrayBuffer();
+        return "KGD1." + b64e(new Uint8Array(buf));
+      } catch (e) {}
+    }
+    return "KGD0." + b64e(bytes);
+  }
+  async function fromText(text) {
+    text = String(text).trim();
+    if (text.startsWith("{")) return text;
+    const m = /^KGD([01])\.([A-Za-z0-9+/=]+)$/.exec(text.replace(/\s+/g, ""));
+    if (!m) throw new Error("format");
+    let bytes = b64d(m[2]);
+    if (m[1] === "1") {
+      if (typeof DecompressionStream !== "function") throw new Error("browser");
+      bytes = new Uint8Array(
+        await new Response(
+          new Blob([bytes]).stream().pipeThrough(new DecompressionStream("deflate-raw")),
+        ).arrayBuffer(),
+      );
+    }
+    return new TextDecoder().decode(bytes);
+  }
+  function importJSON(json) {
+    const o = JSON.parse(json);
+    if (!o || o.app !== "kgd" || !o.d || typeof o.d !== "object") throw new Error("format");
+    let n = 0;
+    for (const [k, val] of Object.entries(o.d)) {
+      if (!SYNCK(k) || !Array.isArray(val)) continue;
+      const raw = val[0],
+        t = val[1];
+      if ((raw !== null && typeof raw !== "string") || typeof t !== "number") continue;
+      if (raw != null) {
+        try {
+          JSON.parse(raw);
+        } catch (e) {
+          continue;
+        }
+      }
+      const r = reconcile(k, raw, t);
+      if (r.changed) {
+        n++;
+        syncQueue(k);
+      }
+    }
+    afterRemote();
+    return n;
+  }
+  $("#syCopy").addEventListener("click", async () => {
+    const code = await toCode(packJSON());
+    modal(`<header><h2>Kode progres</h2><p style="color:var(--mute);margin:8px 0 0">Kirim kode ini ke perangkat lain (misalnya lewat chat ke diri sendiri), lalu di sana buka bagian Sinkronisasi dan pilih <b>Tempel kode</b>.</p></header>
+    <div class="lst"><textarea class="sycode" id="syCode" readonly rows="6" spellcheck="false"></textarea><p class="symsg" id="syMsg">${code.length.toLocaleString("id-ID")} karakter</p></div>
+    <footer><button class="btn" data-act="close">Tutup</button><button class="btn pri" type="button" id="syDoCopy">Salin</button></footer>`);
+    $("#syCode").value = code;
+  });
+  $("#syPaste").addEventListener("click", () => {
+    modal(`<header><h2>Tempel kode progres</h2><p style="color:var(--mute);margin:8px 0 0">Data digabung dengan progres di perangkat ini: rekor terbaik dan catatan terbaru yang dipakai, jadi tidak ada yang hilang.</p></header>
+    <div class="lst"><textarea class="sycode" id="syIn" rows="6" spellcheck="false" placeholder="Tempel kode yang diawali KGD1. di sini"></textarea><p class="symsg" id="syMsg"></p></div>
+    <footer><button class="btn" data-act="close">Batal</button><button class="btn pri" type="button" id="syDoImport">Gabungkan</button></footer>`);
+    $("#syIn").focus();
+  });
+  async function runImport(text, msgEl) {
+    try {
+      const n = importJSON(await fromText(text));
+      modal(
+        `<header><h2>Progres digabung</h2><p style="color:var(--mute);margin:8px 0 0">${n ? n + " catatan diperbarui dari data yang ditempel." : "Tidak ada yang berubah — data di perangkat ini sudah yang terbaru."}</p></header><footer><button class="btn pri" data-act="close">OK</button></footer>`,
+      );
+    } catch (e) {
+      const msg =
+        e && e.message === "browser"
+          ? "Browser ini belum mendukung kode terkompresi. Coba pakai Chrome versi terbaru."
+          : "Kode tidak dikenali. Pastikan seluruh kode tersalin utuh, dari KGD1. sampai karakter terakhir.";
+      if (msgEl) {
+        msgEl.textContent = msg;
+        msgEl.classList.add("bad");
+      } else
+        modal(
+          `<header><h2>Gagal memuat</h2><p style="color:var(--mute);margin:8px 0 0">${esc(msg)}</p></header><footer><button class="btn pri" data-act="close">OK</button></footer>`,
+        );
+    }
+  }
+  $("#dlg").addEventListener("click", async (e) => {
+    if (e.target.id === "syDoCopy") {
+      const ta = $("#syCode"),
+        msg = $("#syMsg");
+      let ok = false;
+      try {
+        await navigator.clipboard.writeText(ta.value);
+        ok = true;
+      } catch (err) {}
+      if (!ok) {
+        ta.focus();
+        ta.select();
+        try {
+          ok = document.execCommand("copy");
+        } catch (err) {}
+      }
+      msg.textContent = ok
+        ? "Tersalin ✓"
+        : "Tidak bisa menyalin otomatis — tekan lama teks di atas, pilih semua, lalu Salin.";
+      msg.classList.toggle("good", ok);
+    }
+    if (e.target.id === "syDoImport") {
+      const v = $("#syIn").value;
+      if (v.trim()) runImport(v, $("#syMsg"));
+    }
+  });
+  $("#syDl").addEventListener("click", () => {
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(new Blob([packJSON()], { type: "application/json" }));
+    a.download = "progres-kuis-geografi-" + new Date().toISOString().slice(0, 10) + ".json";
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+  });
+  $("#syFile").addEventListener("change", async (e) => {
+    const f = e.target.files && e.target.files[0];
+    e.target.value = "";
+    if (!f) return;
+    runImport(await f.text(), null);
+  });
+  syncInit();
+
+  /* ---------- data ---------- */
+  const cache = {};
+  function getJSON(name) {
+    const inl = document.getElementById("d-" + name);
+    if (!cache[name] && inl) {
+      try {
+        cache[name] = Promise.resolve(JSON.parse(inl.textContent));
+        inl.remove();
+      } catch (e) {}
+    }
+    if (!cache[name])
+      cache[name] = fetch("data/" + name + ".json")
+        .then((r) => {
+          if (!r.ok) throw new Error(r.status);
+          return r.json();
+        })
+        .catch((err) => {
+          delete cache[name];
+          throw err;
+        });
+    return cache[name];
+  }
+  function cssColor(v) {
+    const p = $("#cprobe");
+    p.style.color = "var(" + v + ")";
+    p.hidden = false;
+    const c = getComputedStyle(p).color;
+    p.hidden = true;
+    return c;
+  }
+
+  /* banner: a quiz in progress */
+  let MAP = null;
+  function drawBanner() {
+    const cv = $("#bannerCv");
+    if (!MAP || !cv.isConnected || $("#menu").hidden) return;
+    const r = cv.getBoundingClientRect();
+    if (!r.width) return;
+    const dpr = Math.min(2, devicePixelRatio || 1);
+    cv.width = r.width * dpr;
+    cv.height = r.height * dpr;
+    const g = cv.getContext("2d");
+    const [vx, vy, vw, vh] = MAP.hv || MAP.vb;
+    const k = Math.min(cv.width / vw, cv.height / vh) * 0.98;
+    g.setTransform(k, 0, 0, k, (cv.width - vw * k) / 2 - vx * k, (cv.height - vh * k) / 2 - vy * k);
+    const col = { q: cssColor("--q"), ok: cssColor("--ok"), no: cssColor("--no"), x: "#cdd6dc" };
+    g.lineWidth = (0.7 / k) * dpr;
+    g.strokeStyle = "rgba(20,32,43,.55)";
+    g.lineJoin = "round";
+    MAP.units.forEach((u, i) => {
+      if (u[4]) return;
+      const h = ((i * 2654435761) >>> 0) % 100;
+      g.fillStyle = u[1] ? (h < 38 ? col.ok : h < 45 ? col.no : col.q) : col.x;
+      const p = MAP.p2d[i] || (MAP.p2d[i] = new Path2D(u[3]));
+      g.fill(p);
+      g.stroke(p);
+    });
+  }
+  getJSON("map")
+    .then((m) => {
+      MAP = m;
+      MAP.p2d = [];
+      drawBanner();
+    })
+    .catch(() => {});
+  let bT;
+  addEventListener("resize", () => {
+    clearTimeout(bT);
+    bT = setTimeout(drawBanner, 150);
+  });
+
+  /* ---------- quiz shell ---------- */
+  let Q = null;
+  const views = ["#menu", "#vMap", "#vGrid"];
+  function show(v) {
+    for (const x of views) $(x).hidden = x !== v;
+    $("#top").hidden = v === "#menu";
+    document.body.classList.toggle("mapmode", v === "#vMap");
+    if (v === "#vGrid") $(".stage").style.top = $("#top").offsetHeight + "px";
+  }
+  function newQuiz(key, reg, list, sv) {
+    stopTimer();
+    const st = {};
+    for (const c of list) st[c] = "q";
+    Q = {
+      key,
+      reg,
+      m: MODES[key],
+      list,
+      set: new Set(list),
+      st,
+      typed: {},
+      sel: null,
+      t0: 0,
+      el0: 0,
+      done: false,
+      timer: null,
+      order: null,
+      cur: null,
+      tries: 0,
+      practice: reg === "latih",
+    };
+    if (sv) {
+      Object.assign(Q.st, sv.st);
+      Q.typed = sv.typed || {};
+      Q.el0 = sv.el || 0;
+      Q.order = sv.order || null;
+      Q.cur = sv.cur || null;
+      Q.tries = sv.tries || 0;
+    }
+    const sub = Q.practice
+      ? "Latihan soal yang sering salah"
+      : SECN[Q.m.sec] + (reg && reg !== "all" ? " · " + REGN[reg] : "");
+    $("#qTitle").innerHTML = esc(Q.m.t) + "<small>" + esc(sub) + "</small>";
+    updScore();
+    $("#qTime").textContent = fmt(Q.el0);
+    return Q;
+  }
+  function startTimer() {
+    Q.t0 = Date.now() - Q.el0 * 1000;
+    Q.timer = setInterval(() => {
+      if (!Q.done) $("#qTime").textContent = fmt((Date.now() - Q.t0) / 1000);
+    }, 1000);
+  }
+  function stopTimer() {
+    if (Q && Q.timer) {
+      clearInterval(Q.timer);
+      Q.timer = null;
+    }
+  }
+  function counts() {
+    let ok = 0,
+      no = 0,
+      q = 0;
+    for (const c of Q.list) {
+      const s = Q.st[c];
+      if (s === "ok") ok++;
+      else if (s === "q") q++;
+      else no++;
+    }
+    return { ok, no, q };
+  }
+  function updScore() {
+    const k = counts();
+    $("#qScore").innerHTML = `<b>${k.ok}</b>/${Q.list.length}`;
+    $("#qScore").title = `${k.ok} benar, ${k.no} salah, ${k.q} belum`;
+  }
+  function saveQ() {
+    if (!Q || Q.practice || Q.done || !Q.t0) return;
+    if (!Q.list.some((c) => Q.st[c] !== "q")) return;
+    store.set(saveKey(Q.key, Q.reg), {
+      v: 2,
+      n: Q.list.length,
+      st: Q.st,
+      typed: Q.typed,
+      el: (Date.now() - Q.t0) / 1000,
+      order: Q.order,
+      cur: Q.cur,
+      tries: Q.tries,
+    });
+  }
+  addEventListener("pagehide", saveQ);
+  document.addEventListener("visibilitychange", () => {
+    if (document.visibilityState === "hidden") saveQ();
+  });
+  function feedback(el, cls, html) {
+    el.className = "fb " + cls;
+    el.innerHTML = html;
+  }
+  function submit(code, input, fbEl) {
+    const e = byC[code],
+      r = judge(input, code, Q.m.ask);
+    if (!r) return null;
+    Q.st[code] = r.ok ? "ok" : "no";
+    Q.typed[code] = input.trim();
+    stat(code, r.ok);
+    if (Q.m.ask === "cap")
+      feedback(
+        fbEl,
+        r.ok ? "ok" : "no",
+        r.ok
+          ? `✓ Benar — <b>${esc(e.cap)}</b>, ibu kota ${esc(e.n)}`
+          : `✗ Salah — ibu kota ${esc(e.n)}: <b>${esc(e.cap)}</b>`,
+      );
+    else
+      feedback(
+        fbEl,
+        r.ok ? "ok" : "no",
+        r.ok
+          ? `✓ Benar — <b>${esc(label(e))}</b>` +
+              (r.fuzzy ? ' <span style="color:var(--mute)">(ejaan dimaafkan)</span>' : "")
+          : `✗ Salah — jawabannya <b>${esc(label(e))}</b>`,
+      );
+    updScore();
+    saveQ();
+    if (!counts().q) setTimeout(() => finish(false), 450);
+    return r.ok;
+  }
+  function finish(gaveUp) {
+    if (Q.done) return;
+    Q.done = true;
+    stopTimer();
+    Q.el = (Date.now() - Q.t0) / 1000;
+    for (const c of Q.list)
+      if (Q.st[c] === "q") {
+        Q.st[c] = "miss";
+        stat(c, false);
+      }
+    store.del(saveKey(Q.key, Q.reg));
+    if (Q.m.kind === "map") {
+      deselect();
+      for (const c of Q.list) paint(c);
+      if (Q.m.click) {
+        Q.cur = null;
+        $("#mPrompt").textContent = "Kuis selesai. Ketuk wilayah mana pun untuk melihat namanya.";
+      }
+    } else {
+      gridPaintAll();
+    }
+    const k = counts();
+    updScore();
+    const prev = Q.practice ? null : store.get(bestKey(Q.key, Q.reg), null);
+    const isBest = !Q.practice && (!prev || k.ok > prev.s || (k.ok === prev.s && Q.el < prev.t));
+    if (isBest && k.ok > 0) store.set(bestKey(Q.key, Q.reg), { s: k.ok, n: Q.list.length, t: Q.el });
+    const wrong = Q.list.filter((c) => Q.st[c] === "no"),
+      miss = Q.list.filter((c) => Q.st[c] === "miss");
+    const li = (c) => {
+      const e = byC[c];
+      const ans =
+        Q.m.ask === "cap" ? `<b>${esc(e.cap)}</b> <span>— ${esc(e.n)}</span>` : `<b>${esc(label(e))}</b>`;
+      return `<li>${ans}${Q.typed[c] ? ` <span>· kamu: “${esc(Q.typed[c])}”</span>` : ""}</li>`;
+    };
+    const pct = Math.round((k.ok / Q.list.length) * 100);
+    modal(`<header><h2>${gaveUp ? "Menyerah" : "Selesai!"}${isBest && k.ok ? " · Rekor baru" : ""}</h2>
+    <div class="big-sc">${k.ok}<small> / ${Q.list.length} benar · ${pct}% · ${fmt(Q.el)}</small></div></header>
+    <div class="lst">${wrong.length ? `<h3>${Q.m.click ? "Tidak ketemu" : "Salah"} (${wrong.length})</h3><ul>${wrong.map(li).join("")}</ul>` : ""}${miss.length ? `<h3>Belum terjawab (${miss.length})</h3><ul>${miss.map(li).join("")}</ul>` : ""}${!wrong.length && !miss.length ? "<h3>Sempurna — semua benar.</h3>" : ""}</div>
+    <footer><button class="btn" data-act="menu">Menu</button><button class="btn" data-act="close">Lihat ${Q.m.kind === "map" ? "peta" : "jawaban"}</button><button class="btn pri" data-act="again">Ulangi</button></footer>`);
+  }
+  let PENDING = null;
+  function modal(html) {
+    $("#dlg").innerHTML = html;
+    $("#modal").hidden = false;
+    const b = $("#dlg .pri") || $("#dlg button");
+    if (b) b.focus();
+  }
+  function closeModal() {
+    $("#modal").hidden = true;
+  }
+  $("#modal").addEventListener("click", (e) => {
+    const a = e.target.closest("[data-act]");
+    if (!a) {
+      if (e.target.id === "modal") {
+        closeModal();
+        if (PENDING) {
+          PENDING = null;
+          location.hash = "";
+        }
+      }
+      return;
+    }
+    const act = a.dataset.act;
+    closeModal();
+    if (act === "menu") location.hash = "";
+    if (act === "again") {
+      if (Q.practice) {
+        PRACTICE = { key: Q.key, codes: Q.list };
+      }
+      begin(Q.key, Q.reg, Q.list, null);
+    }
+    if (act === "give") finish(true);
+    if (act === "resume" && PENDING) {
+      const p = PENDING;
+      PENDING = null;
+      begin(p.key, p.reg, p.list, p.sv);
+    }
+    if (act === "fresh" && PENDING) {
+      const p = PENDING;
+      PENDING = null;
+      store.del(saveKey(p.key, p.reg));
+      begin(p.key, p.reg, p.list, null);
+    }
+    if (act === "stclear") {
+      STATS = { _r: Date.now() };
+      store.set("kgd:stats", STATS);
+      renderStats();
+    }
+  });
+  addEventListener("keydown", (e) => {
+    if (e.key === "Escape") {
+      if (!$("#modal").hidden) {
+        closeModal();
+        if (PENDING) {
+          PENDING = null;
+          location.hash = "";
+        }
+      } else if (Q && Q.m.kind === "map") deselect();
+    }
+  });
+  $("#backBtn").addEventListener("click", () => {
+    location.hash = "";
+  });
+  $("#giveBtn").addEventListener("click", () => {
+    if (!Q || Q.done) return;
+    modal(
+      `<header><h2>Menyerah sekarang?</h2><p style="color:var(--mute);margin:8px 0 0">Soal yang belum dijawab akan ditandai dan jawabannya ditampilkan.</p></header><footer><button class="btn" data-act="close">Lanjut main</button><button class="btn pri" data-act="give">Ya, menyerah</button></footer>`,
+    );
+  });
+
+  /* ---------- map: infinite horizontal wrap (3 copies), min zoom = whole height ---------- */
+  const svg = $("#mapSvg"),
+    board = $("#board");
+  const COPIES = [-1, 0, 1];
+  let unitEls = [],
+    circG = [],
+    unitOwner = [],
+    entPaths = {},
+    entCirc = {},
+    built = false;
+  const cam = { cx: 0, cy: 0, z: 1 };
+  let com = { cx: 0, cy: 0, z: 1 };
+  function buildMap() {
+    if (built) return;
+    built = true;
+    const vw = MAP.vb[2],
+      html = MAP.units.map((u, i) => `<path data-u="${i}" d="${u[3]}"/>`).join("");
+    svg.innerHTML = COPIES.map(
+      (k) => `<g transform="translate(${k * vw} 0)"><g class="gu">${html}</g><g class="gc"></g></g>`,
+    ).join("");
+    unitEls = [...svg.querySelectorAll(".gu")].map((g) => [...g.children]);
+    circG = [...svg.querySelectorAll(".gc")];
+  }
+  function dims() {
+    const r = board.getBoundingClientRect();
+    return { W: r.width || 1, H: r.height || 1, L: r.left, T: r.top };
+  }
+  function base(W, H) {
+    return H / MAP.vb[3];
+  }
+  function viewOf(c, W, H) {
+    const s = base(W, H) * c.z;
+    return { s, x: c.cx - W / 2 / s, y: c.cy - H / 2 / s, w: W / s, h: H / s };
+  }
+  function clampCam() {
+    cam.z = Math.min(500, Math.max(1, cam.z));
+    const [, vy, , vh] = MAP.vb,
+      half = vh / cam.z / 2;
+    cam.cy = Math.min(vy + vh - half, Math.max(vy + half, cam.cy));
+  }
+  const wrapX = (x) => {
+    const [vx, , vw] = MAP.vb;
+    return vx + ((((x - vx) % vw) + vw) % vw);
+  };
+  function commit() {
+    if (!MAP) return;
+    clampCam();
+    cam.cx = wrapX(cam.cx);
+    const { W, H } = dims(),
+      v = viewOf(cam, W, H);
+    svg.setAttribute("viewBox", `${v.x} ${v.y} ${v.w} ${v.h}`);
+    svg.style.transform = "";
+    com = { ...cam };
+    const R = (coarse ? 11 : 8) / v.s;
+    for (const c in entCirc)
+      for (const el of entCirc[c]) {
+        el.setAttribute("r", R);
+        el.style.display = +el.dataset.s * v.s > 16 ? "none" : "";
+      }
+  }
+  let raf = 0;
+  function preview() {
+    if (raf) return;
+    raf = requestAnimationFrame(() => {
+      raf = 0;
+      clampCam();
+      if (Math.abs(cam.cx - com.cx) > MAP.vb[2] * 0.3) {
+        commit();
+        return;
+      }
+      const { W, H } = dims(),
+        a = viewOf(com, W, H),
+        b = viewOf(cam, W, H);
+      svg.style.transform = `translate(${(a.x - b.x) * b.s}px,${(a.y - b.y) * b.s}px) scale(${b.s / a.s})`;
+    });
+  }
+  function zoomAt(px, py, f) {
+    const { W, H } = dims(),
+      v = viewOf(cam, W, H);
+    const mx = v.x + px / v.s,
+      my = v.y + py / v.s;
+    cam.z *= f;
+    clampCam();
+    const s = base(W, H) * cam.z;
+    cam.cx = mx - px / s + W / 2 / s;
+    cam.cy = my - py / s + H / 2 / s;
+  }
+  function regionHome(list) {
+    const { W, H } = dims();
+    const [vx, vy, vw, vh] = MAP.vb;
+    const b = base(W, H);
+    const bbs = list.map((c) => MAP.ent[c] && MAP.ent[c].bb).filter(Boolean);
+    if (!bbs.length) return null;
+    const cs = bbs.map((bb) => (bb[0] + bb[2]) / 2).sort((p, q) => p - q);
+    let gi = cs.length - 1,
+      gap = cs[0] + vw - cs[cs.length - 1];
+    for (let i = 0; i < cs.length - 1; i++)
+      if (cs[i + 1] - cs[i] > gap) {
+        gap = cs[i + 1] - cs[i];
+        gi = i;
+      }
+    const start = gi === cs.length - 1 ? cs[0] : cs[gi + 1];
+    let x0 = Infinity,
+      x1 = -Infinity,
+      y0 = Infinity,
+      y1 = -Infinity;
+    for (const bb of bbs) {
+      const sh = (bb[0] + bb[2]) / 2 < start ? vw : 0;
+      x0 = Math.min(x0, bb[0] + sh);
+      x1 = Math.max(x1, bb[2] + sh);
+      y0 = Math.min(y0, bb[1]);
+      y1 = Math.max(y1, bb[3]);
+    }
+    const w = Math.max(x1 - x0, vw * 0.02),
+      h = Math.max(y1 - y0, vh * 0.02);
+    const z = Math.max(1, Math.min(40, Math.min(W / (w * b), H / (h * b)) * 0.86));
+    return { cx: (x0 + x1) / 2, cy: (y0 + y1) / 2, z };
+  }
+  function homeView() {
+    const [vx, vy, vw, vh] = MAP.vb;
+    const h = Q && Q.reg && Q.reg !== "all" ? regionHome(Q.list) : null;
+    Object.assign(cam, h || { cx: vx + vw / 2, cy: vy + vh / 2, z: 1 });
+    clampCam();
+  }
+  let anim = 0;
+  function flyTo(t) {
+    cancelAnimationFrame(anim);
+    const vw = MAP.vb[2];
+    t = { ...t, cx: t.cx + vw * Math.round((cam.cx - t.cx) / vw) }; // shortest way round
+    const f = { ...cam },
+      t0 = performance.now(),
+      D = 420;
+    const step = (now) => {
+      const k = Math.min(1, (now - t0) / D),
+        e = k < 0.5 ? 2 * k * k : 1 - (-2 * k + 2) ** 2 / 2;
+      const lz = Math.log(f.z) + (Math.log(t.z) - Math.log(f.z)) * e;
+      cam.z = Math.exp(lz);
+      cam.cx = f.cx + (t.cx - f.cx) * e;
+      cam.cy = f.cy + (t.cy - f.cy) * e;
+      if (k < 1) {
+        preview();
+        anim = requestAnimationFrame(step);
+      } else commit();
+    };
+    anim = requestAnimationFrame(step);
+  }
+  function inView(c) {
+    const info = MAP.ent[c];
+    if (!info) return true;
+    const [x0, y0, x1, y1] = info.bb;
+    const { W, H } = dims(),
+      v = viewOf(cam, W, H),
+      vw = MAP.vb[2];
+    const cx = (x0 + x1) / 2 + vw * Math.round((cam.cx - (x0 + x1) / 2) / vw),
+      cy = (y0 + y1) / 2;
+    return cx > v.x && cx < v.x + v.w && cy > v.y && cy < v.y + v.h && (x1 - x0) * v.s > 3;
+  }
+  function focusEnt(c) {
+    const info = MAP.ent[c];
+    if (!info) return;
+    const [x0, y0, x1, y1] = info.bb;
+    const { W, H } = dims();
+    const b = base(W, H);
+    const w = Math.max(x1 - x0, 1),
+      h = Math.max(y1 - y0, 1);
+    const z = Math.min(
+      30,
+      Math.max(cam.z > 3 ? 3 : 1.5, Math.min((W * 0.16) / (w * b), (H * 0.16) / (h * b))),
+    );
+    flyTo({ cx: (x0 + x1) / 2, cy: (y0 + y1) / 2, z });
+  }
+  new ResizeObserver(() => {
+    if (MAP && !$("#vMap").hidden) commit();
+  }).observe(board);
+
+  // pointer gestures
+  const pts = new Map();
+  let g = null;
+  board.addEventListener("pointerdown", (e) => {
+    if (e.target.closest(".zoom")) return;
+    e.preventDefault();
+    cancelAnimationFrame(anim);
+    board.setPointerCapture(e.pointerId);
+    pts.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    if (pts.size === 1) g = { sx: e.clientX, sy: e.clientY, moved: false, multi: false };
+    else if (pts.size === 2) {
+      g.multi = true;
+      startPinch();
+    }
+    hideTip();
+  });
+  function startPinch() {
+    const [a, b] = [...pts.values()];
+    const { W, H, L, T } = dims(),
+      v = viewOf(cam, W, H);
+    const mx = (a.x + b.x) / 2 - L,
+      my = (a.y + b.y) / 2 - T;
+    g.pinch = {
+      d0: Math.hypot(a.x - b.x, a.y - b.y) || 1,
+      z0: cam.z,
+      mx: v.x + mx / v.s,
+      my: v.y + my / v.s,
+    };
+  }
+  board.addEventListener("pointermove", (e) => {
+    if (!pts.has(e.pointerId)) {
+      if (e.pointerType === "mouse") hover(e);
+      return;
+    }
+    const p = pts.get(e.pointerId),
+      dx = e.clientX - p.x,
+      dy = e.clientY - p.y;
+    p.x = e.clientX;
+    p.y = e.clientY;
+    if (!g) return;
+    if (Math.hypot(e.clientX - g.sx, e.clientY - g.sy) > 7) {
+      g.moved = true;
+      board.classList.add("drag");
+    }
+    const { W, H, L, T } = dims();
+    if (pts.size === 1 && g.moved && !g.pinch) {
+      const s = base(W, H) * cam.z;
+      cam.cx -= dx / s;
+      cam.cy -= dy / s;
+      preview();
+    } else if (pts.size === 2 && g.pinch) {
+      const [a, b] = [...pts.values()];
+      const d = Math.hypot(a.x - b.x, a.y - b.y);
+      cam.z = Math.min(500, Math.max(1, (g.pinch.z0 * d) / g.pinch.d0));
+      const s = base(W, H) * cam.z,
+        mx = (a.x + b.x) / 2 - L,
+        my = (a.y + b.y) / 2 - T;
+      cam.cx = g.pinch.mx - mx / s + W / 2 / s;
+      cam.cy = g.pinch.my - my / s + H / 2 / s;
+      preview();
+    }
+  });
+  function endPtr(e) {
+    if (!pts.has(e.pointerId)) return;
+    pts.delete(e.pointerId);
+    if (pts.size === 1 && g) {
+      g.pinch = null;
+    }
+    if (pts.size === 0 && g) {
+      board.classList.remove("drag");
+      const tap = !g.moved && !g.multi && e.type === "pointerup";
+      g = null;
+      cancelAnimationFrame(raf);
+      raf = 0;
+      commit();
+      if (tap) tapAt(e.clientX, e.clientY);
+    }
+  }
+  board.addEventListener("pointerup", endPtr);
+  board.addEventListener("pointercancel", endPtr);
+  let wT;
+  board.addEventListener(
+    "wheel",
+    (e) => {
+      e.preventDefault();
+      const { L, T } = dims();
+      const d = e.deltaMode === 1 ? e.deltaY * 32 : e.deltaY;
+      zoomAt(e.clientX - L, e.clientY - T, Math.exp(-d * 0.0016));
+      preview();
+      clearTimeout(wT);
+      wT = setTimeout(() => {
+        cancelAnimationFrame(raf);
+        raf = 0;
+        commit();
+      }, 160);
+    },
+    { passive: false },
+  );
+  const zbtn = (id, f) =>
+    $(id).addEventListener("click", () => {
+      const { W, H } = dims();
+      const save = { ...cam };
+      zoomAt(W / 2, H / 2, f);
+      const tt = { ...cam };
+      Object.assign(cam, save);
+      flyTo(tt);
+    });
+  zbtn("#zIn", 2);
+  zbtn("#zOut", 0.5);
+  $("#zReset").addEventListener("click", () => {
+    const save = { ...cam };
+    homeView();
+    const t = { ...cam };
+    Object.assign(cam, save);
+    flyTo(t);
+  });
+  for (const b of document.querySelectorAll(".zoom button, #mCancel, #mRand, #mSkip, #gSkip"))
+    b.addEventListener("pointerdown", (e) => e.preventDefault());
+
+  function entAt(x, y) {
+    const el = document.elementFromPoint(x, y);
+    if (!el) return null;
+    if (el.tagName === "circle") return { c: el.dataset.c, quiz: true };
+    if (el.tagName === "path" && el.dataset.u != null) {
+      const i = +el.dataset.u;
+      return unitOwner[i] ? { c: unitOwner[i], quiz: true } : { c: MAP.units[i][0], quiz: false };
+    }
+    return null;
+  }
+  function nonQuizName(k) {
+    const e = byC[k];
+    if (NONQ[k]) return NONQ[k];
+    if (!e) return "Wilayah lain";
+    if (inSec(e, Q.m.sec)) return e.n + " — tidak termasuk kuis ini";
+    return (
+      e.n +
+      (Q.m.sec === "A"
+        ? " — bukan negara PBB"
+        : e.g === "obs"
+          ? " — negara pengamat PBB (bagian A)"
+          : " — negara anggota PBB")
+    );
+  }
+  function revealText(c) {
+    const e = byC[c];
+    const mark = Q.st[c] === "ok" ? "✓ " : "✗ ";
+    return Q.m.ask === "cap"
+      ? mark + e.cap + " — " + e.n
+      : mark + label(e) + (e.o && e.g === "ter" ? " · " + e.o : "");
+  }
+  let toastT;
+  function toast(t) {
+    const el = $("#toast");
+    el.textContent = t;
+    el.hidden = false;
+    clearTimeout(toastT);
+    toastT = setTimeout(() => (el.hidden = true), 2600);
+  }
+  function tapAt(x, y) {
+    if (!Q || !MAP) return;
+    const cs = new Set(
+      document
+        .elementsFromPoint(x, y)
+        .filter((el) => el.tagName === "circle")
+        .map((el) => el.dataset.c),
+    );
+    if (cs.size > 1) {
+      const { W, H, L, T } = dims(),
+        v = viewOf(cam, W, H);
+      flyTo({ cx: v.x + (x - L) / v.s, cy: v.y + (y - T) / v.s, z: Math.min(500, cam.z * 3) });
+      toast("Beberapa wilayah bertumpuk — peta diperbesar, ketuk lagi.");
+      return;
+    }
+    const h = entAt(x, y);
+    if (!h) {
+      deselect();
+      return;
+    }
+    if (!h.quiz) {
+      toast(nonQuizName(h.c));
+      return;
+    }
+    if (Q.st[h.c] !== "q") {
+      toast(revealText(h.c));
+      return;
+    }
+    if (Q.done) return;
+    if (Q.m.free) {
+      toast("Belum terjawab — ketik namanya di bawah.");
+      return;
+    }
+    if (Q.m.click) {
+      clickAnswer(h.c);
+      return;
+    }
+    select(h.c);
+  }
+  let tipRaf = 0;
+  function hover(e) {
+    if (tipRaf || !Q) return;
+    tipRaf = requestAnimationFrame(() => {
+      tipRaf = 0;
+      const h = entAt(e.clientX, e.clientY);
+      const tip = $("#tip");
+      let t = "";
+      if (h && h.quiz && Q.st[h.c] !== "q") t = revealText(h.c);
+      else if (h && !h.quiz) t = nonQuizName(h.c);
+      if (!t) {
+        tip.hidden = true;
+        return;
+      }
+      tip.textContent = t;
+      tip.style.left = e.clientX + "px";
+      tip.style.top = e.clientY + "px";
+      tip.hidden = false;
+    });
+  }
+  function hideTip() {
+    $("#tip").hidden = true;
+  }
+  board.addEventListener("pointerleave", hideTip);
+  const flashT = {};
+  function paint(c) {
+    clearTimeout(flashT[c]);
+    if (!Q) return;
+    const cls = Q.sel === c ? "sel" : Q.st[c];
+    for (const p of entPaths[c] || []) p.setAttribute("class", cls);
+    for (const el of entCirc[c] || []) el.setAttribute("class", cls);
+  }
+  function flash(c, cls, ms) {
+    for (const p of entPaths[c] || []) p.setAttribute("class", cls);
+    for (const el of entCirc[c] || []) el.setAttribute("class", cls);
+    clearTimeout(flashT[c]);
+    flashT[c] = setTimeout(() => paint(c), ms);
+  }
+  function select(c) {
+    const prev = Q.sel;
+    Q.sel = c;
+    if (prev) paint(prev);
+    paint(c);
+    $("#toast").hidden = true;
+    for (const el of entCirc[c] || []) el.parentNode.appendChild(el);
+    $("#mPrompt").innerHTML =
+      Q.m.ask === "cap"
+        ? `<b>Wilayah terpilih.</b> Apa ibu kotanya?`
+        : `<b>Wilayah terpilih.</b> Apa namanya?`;
+    const inp = $("#mIn");
+    inp.focus({ preventScroll: true });
+  }
+  function deselect() {
+    if (!Q || !Q.sel) return;
+    const c = Q.sel;
+    Q.sel = null;
+    paint(c);
+    setPrompt();
+  }
+  function setPrompt() {
+    if (Q.done) return;
+    if (Q.m.free) {
+      $("#mPrompt").textContent =
+        "Ketik nama " +
+        (Q.m.sec === "A" ? "negara" : "wilayah") +
+        " apa saja — jawaban benar langsung diterima tanpa menekan Enter.";
+      return;
+    }
+    if (Q.m.click) {
+      const e = byC[Q.cur];
+      $("#mPrompt").innerHTML = e
+        ? `Temukan di peta: <b>${esc(label(e))}</b>` +
+          (Q.tries ? ` <span style="color:var(--no)">· salah ${Q.tries}/3</span>` : "")
+        : "";
+      return;
+    }
+    $("#mPrompt").textContent =
+      Q.m.ask === "cap"
+        ? "Klik sebuah wilayah di peta, lalu ketik ibu kotanya."
+        : Q.m.sec === "A"
+          ? "Klik sebuah negara di peta, lalu ketik namanya."
+          : "Klik wilayah (atau lingkarannya) di peta, lalu ketik namanya.";
+  }
+  // standard mode: select then type
+  $("#mForm").addEventListener("submit", (e) => {
+    e.preventDefault();
+    if (!Q || Q.done) return;
+    if (Q.m.free) {
+      freeCheck(true);
+      return;
+    }
+    const inp = $("#mIn");
+    if (!Q.sel) {
+      feedback($("#mFb"), "info", "Pilih dulu wilayah di peta.");
+      return;
+    }
+    if (!inp.value.trim()) return;
+    const c = Q.sel;
+    const r = submit(c, inp.value, $("#mFb"));
+    if (r === null) return;
+    inp.value = "";
+    Q.sel = null;
+    paint(c);
+    setPrompt();
+  });
+  $("#mCancel").addEventListener("click", () => {
+    deselect();
+    $("#mIn").value = "";
+  });
+  $("#mRand").addEventListener("click", () => {
+    if (!Q || Q.done) return;
+    const left = Q.list.filter((c) => Q.st[c] === "q");
+    if (!left.length) return;
+    const c = left[Math.floor(Math.random() * left.length)];
+    select(c);
+    focusEnt(c);
+  });
+  // free typing mode
+  let freeT = 0;
+  function prefixPending(n) {
+    for (const c of Q.list)
+      if (Q.st[c] === "q")
+        for (const a of IDX.name.sets[c] || []) if (a.length > n.length && a.startsWith(n)) return true;
+    return false;
+  }
+  function freeCheck(force) {
+    clearTimeout(freeT);
+    if (!Q || Q.done) return;
+    const inp = $("#mIn"),
+      n = norm(inp.value);
+    if (!n) return;
+    const own = IDX.name.owner.get(n),
+      hits = own ? [...own].filter((c) => Q.set.has(c) && Q.st[c] === "q") : [];
+    if (!hits.length) {
+      if (force) {
+        const done = own && [...own].some((c) => Q.set.has(c));
+        feedback(
+          $("#mFb"),
+          "info",
+          done
+            ? "Sudah dijawab."
+            : "Tidak cocok dengan " + (Q.m.sec === "A" ? "negara" : "wilayah") + " mana pun di kuis ini.",
+        );
+      }
+      return;
+    }
+    if (!force && prefixPending(n)) {
+      freeT = setTimeout(() => freeCheck(true), 900);
+      return;
+    }
+    for (const c of hits) {
+      Q.st[c] = "ok";
+      Q.typed[c] = inp.value.trim();
+      stat(c, true);
+      flash(c, "ok hint", 1900);
+    }
+    inp.value = "";
+    feedback(
+      $("#mFb"),
+      "ok",
+      "✓ " +
+        hits.map((c) => "<b>" + esc(label(byC[c])) + "</b>").join(", ") +
+        (hits.some((c) => !inView(c)) ? ' <span style="color:var(--mute)">(di luar layar)</span>' : ""),
+    );
+    updScore();
+    saveQ();
+    if (!counts().q) setTimeout(() => finish(false), 450);
+  }
+  $("#mIn").addEventListener("input", () => {
+    if (Q && Q.m.free) freeCheck(false);
+  });
+  // click-on-map mode
+  function nextClick(from) {
+    const o = Q.order,
+      i = from ? o.indexOf(from) : -1;
+    for (let k = 1; k <= o.length; k++) {
+      const c = o[(i + k + o.length) % o.length];
+      if (Q.st[c] === "q" && c !== from) return c;
+    }
+    return from && Q.st[from] === "q" ? from : null;
+  }
+  function clickAnswer(c) {
+    const t = Q.cur;
+    if (!t) return;
+    if (c === t) {
+      Q.st[t] = "ok";
+      stat(t, true);
+      paint(t);
+      feedback($("#mFb"), "ok", `✓ Benar — <b>${esc(label(byC[t]))}</b>`);
+      Q.tries = 0;
+      Q.cur = nextClick(t);
+    } else {
+      Q.tries++;
+      flash(c, "bad", 700);
+      toast("✗ Itu " + label(byC[c]));
+      if (Q.tries >= 3) {
+        Q.st[t] = "no";
+        stat(t, false);
+        flash(t, "no hint", 1900);
+        feedback(
+          $("#mFb"),
+          "no",
+          `✗ Tiga kali salah — <b>${esc(label(byC[t]))}</b> ada di sini (ditandai merah).`,
+        );
+        if (!inView(t)) focusEnt(t);
+        Q.tries = 0;
+        Q.cur = nextClick(t);
+      }
+    }
+    updScore();
+    setPrompt();
+    saveQ();
+    if (!counts().q) setTimeout(() => finish(false), 700);
+  }
+  $("#mSkip").addEventListener("click", () => {
+    if (!Q || Q.done || !Q.m.click) return;
+    Q.tries = 0;
+    Q.cur = nextClick(Q.cur);
+    setPrompt();
+    saveQ();
+  });
+
+  async function startMap(key) {
+    show("#vMap");
+    $("#mLoad").hidden = false;
+    $("#mLoad").textContent = "Memuat peta…";
+    const m = Q.m;
+    $("#mIn").hidden = !!m.click;
+    $("#mForm .pri").hidden = !!m.click;
+    $("#mCancel").hidden = !!(m.free || m.click);
+    $("#mRand").hidden = !!(m.free || m.click);
+    $("#mSkip").hidden = !m.click;
+    $("#mIn").placeholder = m.free ? "Ketik nama di sini…" : "";
+    if (m.click) {
+      if (!Q.order) Q.order = shuffle(Q.list);
+      if (!Q.cur || Q.st[Q.cur] !== "q") Q.cur = nextClick(null);
+    }
+    setPrompt();
+    feedback($("#mFb"), "info", "");
+    $("#mIn").value = "";
+    try {
+      MAP = MAP || (await getJSON("map"));
+      if (!MAP.p2d) MAP.p2d = [];
+    } catch (err) {
+      $("#mLoad").textContent = "Peta gagal dimuat. Muat ulang halaman.";
+      return;
+    }
+    if (!Q || Q.key !== key) return;
+    buildMap();
+    const oi = m.sec === "A" ? 1 : 2;
+    unitOwner = MAP.units.map((u) => (Q.set.has(u[oi]) ? u[oi] : null));
+    entPaths = {};
+    for (const els of unitEls)
+      els.forEach((p, i) => {
+        const c = unitOwner[i];
+        p.setAttribute("class", c ? Q.st[c] : "x");
+        p.style.display = MAP.units[i][4] && m.sec === "A" ? "none" : "";
+        if (c) (entPaths[c] = entPaths[c] || []).push(p);
+      });
+    const circ = [];
+    for (const c of Q.list) {
+      const ci = MAP.ent[c] && MAP.ent[c].ci;
+      if (ci) for (const k of ci) circ.push([c, ...k]);
+    }
+    circ.sort((a, b) => b[3] - a[3]);
+    const ch = circ
+      .map(
+        (k) =>
+          `<circle class="${Q.st[k[0]]}" data-c="${k[0]}" data-s="${k[3]}" cx="${k[1]}" cy="${k[2]}" r="1"/>`,
+      )
+      .join("");
+    for (const gc of circG) gc.innerHTML = ch;
+    entCirc = {};
+    for (const gc of circG)
+      for (const el of gc.children) (entCirc[el.dataset.c] = entCirc[el.dataset.c] || []).push(el);
+    homeView();
+    commit();
+    $("#mLoad").hidden = true;
+    startTimer();
+    if (!coarse && !m.click) $("#mIn").focus({ preventScroll: true });
+  }
+
+  /* ---------- grid quiz (flags, shapes) ---------- */
+  let FLAGS = null,
+    SHAPES = null,
+    G = null;
+  function itemHTML(c, big) {
+    if (Q.m.item === "flag") {
+      const f = FLAGS[c];
+      return `<img src="${f.url}" alt="" draggable="false"${big ? "" : ' loading="lazy"'}>`;
+    }
+    return `<svg viewBox="0 0 1000 1000" aria-hidden="true"><path d="${SHAPES[c]}"/></svg>`;
+  }
+  function gridPaint(c) {
+    const t = G.tiles[c];
+    if (!t) return;
+    t.className = "tile " + Q.st[c] + (G.cur === c && !Q.done ? " cur" : "");
+    if (Q.st[c] !== "q") t.querySelector(".nm").textContent = byC[c].n;
+  }
+  function gridPaintAll() {
+    for (const c of Q.list) gridPaint(c);
+    if (Q.done) {
+      $("#gBig").innerHTML = "";
+      $("#gPrompt").textContent = "Kuis selesai. Ketuk kotak mana pun untuk melihat jawabannya.";
+    }
+  }
+  function setCur(c, scroll) {
+    const prev = G.cur;
+    G.cur = c;
+    Q.cur = c;
+    if (prev) gridPaint(prev);
+    if (!c) return;
+    gridPaint(c);
+    $("#gBig").innerHTML = itemHTML(c, true);
+    $("#gPrompt").innerHTML =
+      `Soal <b>${G.order.indexOf(c) + 1}</b> dari ${G.order.length}: ${Q.m.item === "flag" ? "bendera ini milik" : "bentuk ini adalah"} ${Q.m.sec === "A" ? "negara" : "wilayah"} apa?`;
+    if (scroll)
+      G.tiles[c].scrollIntoView({
+        block: "nearest",
+        behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth",
+      });
+  }
+  function nextOpen(from) {
+    const o = G.order,
+      i = o.indexOf(from);
+    for (let k = 1; k <= o.length; k++) {
+      const c = o[(i + k) % o.length];
+      if (Q.st[c] === "q") return c;
+    }
+    return null;
+  }
+  async function startGrid(key) {
+    show("#vGrid");
+    $("#gGrid").innerHTML = '<p class="fb info">Memuat…</p>';
+    $("#gBig").innerHTML = "";
+    feedback($("#gFb"), "info", "");
+    $("#gIn").value = "";
+    $("#gPrompt").textContent = "";
+    try {
+      if (Q.m.item === "flag" && !FLAGS) {
+        const a = await getJSON("flags");
+        FLAGS = {};
+        for (const [c, r, s] of a)
+          FLAGS[c] = {
+            r,
+            url: s.startsWith("<")
+              ? URL.createObjectURL(new Blob([s], { type: "image/svg+xml" }))
+              : s.startsWith("data:")
+                ? s
+                : "data/" + s,
+          };
+      }
+      if (Q.m.item === "shape" && !SHAPES) {
+        const a = await getJSON("shapes");
+        SHAPES = {};
+        for (const [c, d] of a) SHAPES[c] = d;
+      }
+    } catch (err) {
+      $("#gGrid").innerHTML = '<p class="fb no">Data gagal dimuat. Muat ulang halaman.</p>';
+      return;
+    }
+    if (!Q || Q.key !== key) return;
+    const order = Q.order && Q.order.length === Q.list.length ? Q.order : shuffle(Q.list);
+    Q.order = order;
+    G = { order, tiles: {}, cur: null };
+    $("#gGrid").innerHTML = order
+      .map(
+        (c, i) =>
+          `<button type="button" class="tile q" data-c="${c}" aria-label="Soal ${i + 1}"><span class="th">${itemHTML(c, false)}</span><span class="nm"></span></button>`,
+      )
+      .join("");
+    for (const t of $("#gGrid").children) {
+      G.tiles[t.dataset.c] = t;
+      t.addEventListener("pointerdown", (e) => e.preventDefault());
+    }
+    for (const c of order) if (Q.st[c] !== "q") gridPaint(c);
+    const first =
+      Q.cur && Q.st[Q.cur] === "q" ? Q.cur : Q.st[order[0]] === "q" ? order[0] : nextOpen(order[0]);
+    setCur(first, !!Q.el0);
+    startTimer();
+    if (!Q.el0) scrollTo(0, 0);
+    if (!coarse) $("#gIn").focus({ preventScroll: true });
+  }
+  $("#gGrid").addEventListener("click", (e) => {
+    const t = e.target.closest(".tile");
+    if (!t || !Q || !G) return;
+    const c = t.dataset.c;
+    if (Q.st[c] !== "q") {
+      feedback(
+        $("#gFb"),
+        "info",
+        (Q.st[c] === "ok" ? "✓ " : "✗ ") +
+          esc(label(byC[c])) +
+          (Q.typed[c] ? ` · kamu: “${esc(Q.typed[c])}”` : ""),
+      );
+      return;
+    }
+    if (Q.done) return;
+    setCur(c, false);
+    $("#gIn").focus({ preventScroll: true });
+  });
+  $("#gForm").addEventListener("submit", (e) => {
+    e.preventDefault();
+    if (!Q || Q.done || !G || !G.cur) return;
+    const inp = $("#gIn");
+    if (!inp.value.trim()) return;
+    const c = G.cur;
+    const r = submit(c, inp.value, $("#gFb"));
+    if (r === null) return;
+    inp.value = "";
+    gridPaint(c);
+    const n = nextOpen(c);
+    if (n) setCur(n, true);
+  });
+  $("#gSkip").addEventListener("click", () => {
+    if (!Q || Q.done || !G) return;
+    const n = nextOpen(G.cur);
+    if (n && n !== G.cur) {
+      setCur(n, true);
+      saveQ();
+    }
+  });
+
+  /* ---------- routing ---------- */
+  function begin(key, reg, list, sv) {
+    closeModal();
+    hideTip();
+    newQuiz(key, reg, list, sv);
+    if (MODES[key].kind === "map") startMap(key);
+    else startGrid(key);
+  }
+  function start(key, reg) {
+    closeModal();
+    hideTip();
+    saveQ();
+    stopTimer();
+    let list;
+    if (reg === "latih") {
+      if (!PRACTICE || PRACTICE.key !== key || !PRACTICE.codes.length) {
+        location.hash = "";
+        return;
+      }
+      list = PRACTICE.codes.slice();
+    } else list = listFor(key, reg);
+    if (!list.length) {
+      location.hash = "";
+      return;
+    }
+    const sv = reg === "latih" ? null : loadSave(key, reg, list);
+    if (sv) {
+      if (!Q) {
+        show("#menu");
+        renderMenu();
+      }
+      PENDING = { key, reg, list, sv };
+      const ok = Object.values(sv.st).filter((v) => v === "ok").length,
+        done = Object.values(sv.st).filter((v) => v !== "q").length;
+      modal(
+        `<header><h2>Lanjutkan kuis?</h2><p style="color:var(--mute);margin:8px 0 0">${esc(MODES[key].t)} · ${esc(SECN[MODES[key].sec])}${reg !== "all" ? " · " + esc(REGN[reg]) : ""}<br>Tersimpan: ${done} dari ${list.length} soal dijawab (${ok} benar), waktu ${fmt(sv.el)}.</p></header><footer><button class="btn" data-act="fresh">Mulai baru</button><button class="btn pri" data-act="resume">Lanjutkan</button></footer>`,
+      );
+      return;
+    }
+    begin(key, reg, list, null);
+  }
+  function route() {
+    const h = decodeURIComponent(location.hash.slice(1));
+    const [k, r] = h.split("@");
+    if (MODES[k]) start(k, r && (REGN[r] || r === "latih") ? r : "all");
+    else {
+      saveQ();
+      stopTimer();
+      Q = null;
+      PENDING = null;
+      closeModal();
+      hideTip();
+      show("#menu");
+      renderMenu();
+      requestAnimationFrame(drawBanner);
+    }
+  }
+  addEventListener("hashchange", route);
+  route();
+})();
