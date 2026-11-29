@@ -8,8 +8,8 @@
   } catch (err) {
     const msg =
       location.protocol === "file:"
-        ? "Versi ini tidak bisa dibuka dengan klik dua kali. Buka lewat situs GitHub Pages-mu, atau di VS Code dengan Live Server (lihat BACA-SAYA.txt)."
-        : "Data kuis gagal dimuat. Periksa koneksi internet lalu muat ulang halaman.";
+        ? "This version can't be opened by double-clicking the file. Open it from your GitHub Pages site, or in VS Code with Live Server (see BACA-SAYA.txt)."
+        : "The quiz data failed to load. Check your internet connection and reload the page.";
     document.body.insertAdjacentHTML(
       "afterbegin",
       '<p style="margin:0;padding:16px 20px;background:#e1473a;color:#fff;font:16px system-ui">' +
@@ -19,19 +19,24 @@
     return;
   }
   const NONQ = {
-    X_BJN: "Bajo Nuevo (sengketa)",
-    X_BRT: "Bir Tawil (tak bertuan)",
-    X_PFA: "Kepulauan Paracel (sengketa)",
-    X_PGA: "Kepulauan Spratly (sengketa)",
-    X_SCR: "Karang Scarborough (sengketa)",
-    X_SER: "Serranilla (sengketa)",
-    X_SPI: "Medan Es Patagonia Selatan (sengketa)",
-    X_ATC: "Kepulauan Ashmore dan Cartier (Australia)",
-    X_CSI: "Kepulauan Laut Koral (Australia)",
-    X_CLP: "Pulau Clipperton (Prancis)",
+    X_BJN: "Bajo Nuevo Bank (disputed)",
+    X_BRT: "Bir Tawil (unclaimed)",
+    X_PFA: "Paracel Islands (disputed)",
+    X_PGA: "Spratly Islands (disputed)",
+    X_SCR: "Scarborough Shoal (disputed)",
+    X_SER: "Serranilla Bank (disputed)",
+    X_SPI: "Southern Patagonian Ice Field (disputed)",
+    X_ATC: "Ashmore and Cartier Islands (Australia)",
+    X_CSI: "Coral Sea Islands (Australia)",
   };
   const byC = {};
   for (const e of E) byC[e.c] = e;
+  // bendera dipakai bersama (Baker/Howland/Jarvis): FS[kode utama] = entitas lain yang ikut
+  const FS = {};
+  for (const e of E) if (e.fs) (FS[e.fs] = FS[e.fs] || []).push(e);
+  // wilayah tanpa bentuk sendiri yang disorot di Belajar: ALSO[kode bentuk] = kode wilayah itu
+  const ALSO = {};
+  for (const e of E) for (const h of e.hl || []) if (h[0] !== "#") (ALSO[h] = ALSO[h] || []).push(e.c);
   const $ = (s) => document.querySelector(s);
   const esc = (s) =>
     String(s).replace(
@@ -50,6 +55,42 @@
       localStorage.setItem("kgd:meta", JSON.stringify(META));
     } catch (e) {}
   };
+  const LEGACY = { peta: "map", ketik: "type", klik: "click", bendera: "flags", ibukota: "capitals", bentuk: "shapes", belajar: "learn" };
+  const newKey = (k) =>
+    String(k).replace(/^([ab])-(peta|ketik|klik|bendera|ibukota|bentuk|belajar)(?=@|$)/, (m, sec, x) => sec + "-" + LEGACY[x]);
+  function migrateKeys() {
+    try {
+      const ks = [];
+      for (let i = 0; i < localStorage.length; i++) ks.push(localStorage.key(i));
+      for (const k of ks) {
+        const m = /^(kgd:(?:best2|save):)(.+)$/.exec(k);
+        if (!m) continue;
+        const nk = m[1] + newKey(m[2]).replace(/@latih$/, "@practice");
+        if (nk === k) continue;
+        if (localStorage.getItem(nk) == null) localStorage.setItem(nk, localStorage.getItem(k));
+        localStorage.removeItem(k);
+        if (META[k]) META[nk] = Math.max(META[nk] || 0, META[k]);
+        delete META[k];
+      }
+      const st = JSON.parse(localStorage.getItem("kgd:stats") || "null");
+      if (st && typeof st === "object") {
+        let ch = false;
+        for (const k of Object.keys(st)) {
+          const nk = newKey(k);
+          if (nk !== k) {
+            st[nk] = st[k];
+            delete st[k];
+            ch = true;
+          }
+        }
+        if (ch) localStorage.setItem("kgd:stats", JSON.stringify(st));
+      }
+      const ss = JSON.parse(localStorage.getItem("kgd:stsel") || "null");
+      if (typeof ss === "string" && newKey(ss) !== ss) localStorage.setItem("kgd:stsel", JSON.stringify(newKey(ss)));
+      saveMeta();
+    } catch (e) {}
+  }
+  migrateKeys();
   const SYNC = {
     mode: "init",
     col: null,
@@ -219,133 +260,133 @@
 
   /* ---------- modes, regions ---------- */
   const MODES = {
-    "a-peta": {
+    "a-map": {
       sec: "A",
       kind: "map",
       ask: "name",
-      t: "Nama negara di peta",
-      d: "Klik negara di peta, lalu ketik namanya.",
+      t: "Name the countries",
+      d: "Click a country on the map, then type its name.",
       ic: "map",
     },
-    "a-ketik": {
+    "a-type": {
       sec: "A",
       kind: "map",
       ask: "name",
       free: 1,
-      t: "Ketik bebas",
-      d: "Ketik nama negara apa saja tanpa klik — yang benar langsung hijau di peta.",
+      t: "Free typing",
+      d: "Type any country name without clicking — correct answers turn green on the map.",
       ic: "type",
     },
-    "a-klik": {
+    "a-click": {
       sec: "A",
       kind: "map",
       ask: "name",
       click: 1,
-      t: "Cari di peta",
-      d: "Nama negara ditampilkan, ketuk lokasinya. Tiga kesempatan per soal.",
+      t: "Find on the map",
+      d: "A country name is shown — tap where it is. Three tries per question.",
       ic: "click",
     },
-    "a-bendera": {
+    "a-flags": {
       sec: "A",
       kind: "grid",
       item: "flag",
       ask: "name",
-      t: "Bendera negara",
-      d: "Semua bendera tampil acak — ketik namanya satu per satu.",
+      t: "Country flags",
+      d: "All the flags in random order — type the country names one by one.",
       ic: "flag",
     },
-    "a-ibukota": {
+    "a-capitals": {
       sec: "A",
       kind: "map",
       ask: "cap",
-      t: "Ibu kota negara",
-      d: "Klik negara di peta, ketik ibu kotanya. Nama negara tidak ditampilkan.",
+      t: "Country capitals",
+      d: "Click a country on the map and type its capital. Country names are not shown.",
       ic: "cap",
     },
-    "a-bentuk": {
+    "a-shapes": {
       sec: "A",
       kind: "grid",
       item: "shape",
       ask: "name",
-      t: "Bentuk negara",
-      d: "Tebak negara dari bentuk perbatasannya, urutan acak.",
+      t: "Country shapes",
+      d: "Guess the country from the shape of its borders, in random order.",
       ic: "shape",
     },
-    "b-peta": {
+    "b-map": {
       sec: "B",
       kind: "map",
       ask: "name",
-      t: "Nama wilayah di peta",
-      d: "Wilayah kecil dilingkari — perbesar peta ke lingkaran itu, lalu ketik namanya.",
+      t: "Name the territories",
+      d: "Small territories are circled — zoom in on the circle, then type the name.",
       ic: "map",
     },
-    "b-ketik": {
+    "b-type": {
       sec: "B",
       kind: "map",
       ask: "name",
       free: 1,
-      t: "Ketik bebas",
-      d: "Ketik nama wilayah apa saja tanpa klik — yang benar langsung hijau di peta.",
+      t: "Free typing",
+      d: "Type any territory name without clicking — correct answers turn green on the map.",
       ic: "type",
     },
-    "b-klik": {
+    "b-click": {
       sec: "B",
       kind: "map",
       ask: "name",
       click: 1,
-      t: "Cari di peta",
-      d: "Nama wilayah ditampilkan, ketuk lokasinya. Tiga kesempatan per soal.",
+      t: "Find on the map",
+      d: "A territory name is shown — tap where it is. Three tries per question.",
       ic: "click",
     },
-    "b-bendera": {
+    "b-flags": {
       sec: "B",
       kind: "grid",
       item: "flag",
       ask: "name",
-      t: "Bendera wilayah",
-      d: "Bendera wilayah, daerah otonom, dan gerakan separatis — urutan acak.",
+      t: "Territory flags",
+      d: "Flags of territories, autonomous regions, peoples and separatist movements — in random order.",
       ic: "flag",
     },
-    "b-ibukota": {
+    "b-capitals": {
       sec: "B",
       kind: "map",
       ask: "cap",
-      t: "Ibu kota wilayah",
-      d: "Klik wilayah di peta, ketik ibu kota / pusat pemerintahannya.",
+      t: "Territory capitals",
+      d: "Click a territory on the map and type its capital or seat of government.",
       ic: "cap",
     },
   };
   const LEARN = {
-    "a-belajar": {
+    "a-learn": {
       sec: "A",
       kind: "map",
       learn: 1,
-      t: "Belajar negara",
-      d: "Klik negara di peta untuk melihat bendera, nama, dan ibu kotanya. Bisa juga dicari lewat nama.",
+      t: "Learn the countries",
+      d: "Click a country on the map to see its flag, name and capital. You can also search by name.",
       ic: "learn",
     },
-    "b-belajar": {
+    "b-learn": {
       sec: "B",
       kind: "map",
       learn: 1,
-      t: "Belajar wilayah",
-      d: "Klik wilayah di peta untuk melihat bendera, nama, ibu kota, dan statusnya.",
+      t: "Learn the territories",
+      d: "Click a territory on the map to see its flag, name, capital and status.",
       ic: "learn",
     },
   };
   Object.assign(MODES, LEARN);
   const REG = [
-    ["all", "Semua"],
-    ["af", "Afrika"],
-    ["na", "Amerika Utara & Tengah"],
-    ["sa", "Amerika Selatan"],
+    ["all", "All"],
+    ["af", "Africa"],
+    ["na", "North & Central America"],
+    ["sa", "South America"],
     ["as", "Asia"],
-    ["eu", "Eropa"],
-    ["oc", "Oseania"],
-    ["an", "Antartika"],
+    ["eu", "Europe"],
+    ["oc", "Oceania"],
+    ["an", "Antarctica"],
   ];
   const REGN = Object.fromEntries(REG);
-  const SECN = { A: "A · Negara", B: "B · Wilayah teritorial" };
+  const SECN = { A: "A · Countries", B: "B · Territories" };
   const inSec = (e, sec) => (e.g === "un" || e.g === "obs" ? sec === "A" : sec === "B");
   const listFor = (k, reg) => {
     const m = MODES[k];
@@ -355,7 +396,7 @@
         (!reg || reg === "all" || e.r === reg) &&
         (m.kind !== "map" || e.m) &&
         (m.ask !== "cap" || e.cap) &&
-        (m.item !== "flag" || e.f),
+        (m.item !== "flag" || (e.f && !e.fs)),
     ).map((e) => e.c);
   };
   const slot = (k, reg) => k + "@" + (reg || "all");
@@ -410,7 +451,7 @@
     if (!keys.length) {
       $("#stBar").hidden = true;
       $("#stList").innerHTML =
-        '<li class="empty" style="border:0">Belum ada data. Mainkan kuis dulu — soal yang salah atau terlewat akan muncul di sini.</li>';
+        '<li class="empty" style="border:0">No data yet. Play a quiz first — questions you get wrong or skip will show up here.</li>';
       return;
     }
     $("#stBar").hidden = false;
@@ -430,7 +471,7 @@
       .map(([c, r]) => {
         const e = byC[c];
         const main = m.ask === "cap" ? `${esc(e.cap)} <small>— ${esc(e.n)}</small>` : esc(label(e));
-        return `<li><div>${main}</div><span>salah ${r[0]}× dari ${r[1]}</span></li>`;
+        return `<li><div>${main}</div><span>wrong ${r[0]}× of ${r[1]}</span></li>`;
       })
       .join("");
   }
@@ -443,11 +484,11 @@
     const k = $("#stSel").value;
     if (!MODES[k]) return;
     PRACTICE = { key: k, codes: topWrong(k).map((x) => x[0]) };
-    location.hash = slot(k, "latih");
+    location.hash = slot(k, "practice");
   });
   $("#stReset").addEventListener("click", () => {
     modal(
-      `<header><h2>Hapus statistik?</h2><p style="color:var(--mute);margin:8px 0 0">Semua catatan soal yang sering salah akan dihapus. Rekor dan kuis tersimpan tidak terpengaruh.</p></header><footer><button class="btn" data-act="close">Batal</button><button class="btn pri" data-act="stclear">Hapus</button></footer>`,
+      `<header><h2>Clear statistics?</h2><p style="color:var(--mute);margin:8px 0 0">All records of frequently missed questions will be deleted. Best scores and saved quizzes are not affected.</p></header><footer><button class="btn" data-act="close">Cancel</button><button class="btn pri" data-act="stclear">Clear</button></footer>`,
     );
   });
 
@@ -475,7 +516,7 @@
           const b = store.get(bestKey(k, reg), null),
             sv = loadSave(k, reg, list);
           const ok = sv ? Object.values(sv.st).filter((v) => v === "ok").length : 0;
-          return `<a class="card" href="#${slot(k, reg)}">${ICONS[m.ic]}<h3>${m.t}</h3><p>${m.d}</p><div class="meta"><span><strong>${n}</strong> soal</span>${sv ? `<span class="res">Lanjutkan · ${ok}/${n}</span>` : ""}${b ? `<span>Rekor <strong>${b.s}/${b.n}</strong> · ${fmt(b.t)}</span>` : ""}</div></a>`;
+          return `<a class="card" href="#${slot(k, reg)}">${ICONS[m.ic]}<h3>${m.t}</h3><p>${m.d}</p><div class="meta"><span><strong>${n}</strong> questions</span>${sv ? `<span class="res">Resume · ${ok}/${n}</span>` : ""}${b ? `<span>Best <strong>${b.s}/${b.n}</strong> · ${fmt(b.t)}</span>` : ""}</div></a>`;
         })
         .join("");
     }
@@ -483,14 +524,14 @@
       .map((k) => {
         const m = MODES[k],
           n = E.filter((e) => inSec(e, m.sec)).length;
-        return `<a class="card" href="#${k}">${ICONS.learn}<h3>${m.sec} · ${m.t}</h3><p>${m.d}</p><div class="meta"><span><strong>${n}</strong> ${m.sec === "A" ? "negara" : "wilayah"}</span></div></a>`;
+        return `<a class="card" href="#${k}">${ICONS.learn}<h3>${m.sec} · ${m.t}</h3><p>${m.d}</p><div class="meta"><span><strong>${n}</strong> ${m.sec === "A" ? "countries" : "territories"}</span></div></a>`;
       })
       .join("");
     const nA = E.filter((e) => inSec(e, "A")).length,
       nB = E.filter((e) => inSec(e, "B")).length;
-    $("#subA").textContent = `${nA} negara (termasuk Vatikan, Palestina, Taiwan, dan Kosovo).`;
+    $("#subA").textContent = `${nA} countries (including Vatican City, Palestine, Taiwan and Kosovo).`;
     $("#subB").textContent =
-      `${nB} wilayah: dependen, otonom, separatis, bagian negara, dan pulau terpencil (daftar JetPunk + tambahan).`;
+      `${nB} territories: dependencies, autonomous regions, peoples, separatist movements, parts of countries and remote islands (JetPunk lists + extras).`;
     renderStats();
     syncUI();
   }
@@ -716,12 +757,12 @@
   function ago(t) {
     const s = (Date.now() - t) / 1000;
     return s < 60
-      ? "baru saja"
+      ? "just now"
       : s < 3600
-        ? Math.floor(s / 60) + " menit lalu"
+        ? Math.floor(s / 60) + " min ago"
         : s < 86400
-          ? Math.floor(s / 3600) + " jam lalu"
-          : new Date(t).toLocaleDateString("id-ID");
+          ? Math.floor(s / 3600) + " h ago"
+          : new Date(t).toLocaleDateString("en-US");
   }
   function syncUI() {
     const dot = $("#syDot"),
@@ -729,36 +770,36 @@
     if (!dot) return;
     const busy = SYNC.pend.size + SYNC.busy.size;
     const M = {
-      init: ["wait", "Memeriksa…"],
-      connecting: ["wait", "Menghubungkan ke akun Claude…"],
+      init: ["wait", "Checking…"],
+      connecting: ["wait", "Connecting to your Claude account…"],
       ok: [
         "ok",
         busy
-          ? "Tersinkron dengan akun Claude · menyimpan…"
-          : "Tersinkron dengan akun Claude" + (SYNC.last ? " · diperbarui " + ago(SYNC.last) : ""),
+          ? "Synced with your Claude account · saving…"
+          : "Synced with your Claude account" + (SYNC.last ? " · updated " + ago(SYNC.last) : ""),
       ],
       slow: [
         "warn",
-        "Belum tersambung. Progres tetap tersimpan di perangkat ini dan dikirim begitu koneksi kembali.",
+        "Not connected yet. Progress is still saved on this device and will be sent once the connection is back.",
       ],
       off: [
         "warn",
-        "Sinkron otomatis tidak tersedia di tampilan ini (pastikan sudah masuk ke akun Claude). Progres tetap tersimpan di perangkat ini.",
+        "Automatic sync isn't available here (make sure you're signed in to Claude). Progress is still saved on this device.",
       ],
       err: [
         "bad",
-        "Sinkron terhenti" +
-          (SYNC.err === "quota_exceeded" ? " karena kapasitas penyimpanan penuh" : "") +
-          ". Progres tetap tersimpan di perangkat ini — muat ulang halaman untuk mencoba lagi.",
+        "Sync stopped" +
+          (SYNC.err === "quota_exceeded" ? " because storage is full" : "") +
+          ". Progress is still saved on this device — reload the page to try again.",
       ],
-      local: ["off", "Progres tersimpan di browser perangkat ini."],
+      local: ["off", "Progress is saved in this device's browser."],
     }[SYNC.mode] || ["off", ""];
     dot.className = "sydot " + M[0];
     txt.textContent = M[1];
     const standalone = SYNC.mode === "local";
     $("#sySub").textContent = standalone
-      ? "Progres tersimpan di browser masing-masing perangkat. Untuk memindahkannya ke HP atau PC lain, salin kodenya (atau unduh file), lalu tempel di perangkat tujuan. Data digabung — rekor terbaik dan catatan terbaru yang dipakai."
-      : "Buka kuis ini di HP dan PC dengan akun Claude yang sama: rekor, kuis yang belum selesai, dan statistik ikut tersinkron otomatis. Kode progres di bawah berguna untuk memindahkan data ke versi mandiri (file ZIP) atau sebaliknya.";
+      ? "Progress is saved in each device's browser. To move it to another phone or PC, copy the code (or download the file) and paste it on the other device. Data is merged — the best scores and the most recent records are kept."
+      : "Open this quiz on your phone and PC with the same Claude account: best scores, unfinished quizzes and statistics sync automatically. The progress code below moves data to the standalone version (ZIP file) or back.";
     $("#syDl").hidden = $("#syUp").hidden = !standalone;
   }
   setInterval(() => {
@@ -837,39 +878,40 @@
         syncQueue(k);
       }
     }
+    migrateKeys();
     afterRemote();
     return n;
   }
   $("#syCopy").addEventListener("click", async () => {
     const code = await toCode(packJSON());
-    modal(`<header><h2>Kode progres</h2><p style="color:var(--mute);margin:8px 0 0">Kirim kode ini ke perangkat lain (misalnya lewat chat ke diri sendiri), lalu di sana buka bagian Sinkronisasi dan pilih <b>Tempel kode</b>.</p></header>
-    <div class="lst"><textarea class="sycode" id="syCode" readonly rows="6" spellcheck="false"></textarea><p class="symsg" id="syMsg">${code.length.toLocaleString("id-ID")} karakter</p></div>
-    <footer><button class="btn" data-act="close">Tutup</button><button class="btn pri" type="button" id="syDoCopy">Salin</button></footer>`);
+    modal(`<header><h2>Progress code</h2><p style="color:var(--mute);margin:8px 0 0">Send this code to your other device (for example by messaging it to yourself), then open the Sync section there and choose <b>Paste code</b>.</p></header>
+    <div class="lst"><textarea class="sycode" id="syCode" readonly rows="6" spellcheck="false"></textarea><p class="symsg" id="syMsg">${code.length.toLocaleString("en-US")} characters</p></div>
+    <footer><button class="btn" data-act="close">Close</button><button class="btn pri" type="button" id="syDoCopy">Copy</button></footer>`);
     $("#syCode").value = code;
   });
   $("#syPaste").addEventListener("click", () => {
-    modal(`<header><h2>Tempel kode progres</h2><p style="color:var(--mute);margin:8px 0 0">Data digabung dengan progres di perangkat ini: rekor terbaik dan catatan terbaru yang dipakai, jadi tidak ada yang hilang.</p></header>
-    <div class="lst"><textarea class="sycode" id="syIn" rows="6" spellcheck="false" placeholder="Tempel kode yang diawali KGD1. di sini"></textarea><p class="symsg" id="syMsg"></p></div>
-    <footer><button class="btn" data-act="close">Batal</button><button class="btn pri" type="button" id="syDoImport">Gabungkan</button></footer>`);
+    modal(`<header><h2>Paste progress code</h2><p style="color:var(--mute);margin:8px 0 0">The data is merged with the progress on this device: the best scores and the most recent records are kept, so nothing is lost.</p></header>
+    <div class="lst"><textarea class="sycode" id="syIn" rows="6" spellcheck="false" placeholder="Paste the code that starts with KGD1. here"></textarea><p class="symsg" id="syMsg"></p></div>
+    <footer><button class="btn" data-act="close">Cancel</button><button class="btn pri" type="button" id="syDoImport">Merge</button></footer>`);
     $("#syIn").focus();
   });
   async function runImport(text, msgEl) {
     try {
       const n = importJSON(await fromText(text));
       modal(
-        `<header><h2>Progres digabung</h2><p style="color:var(--mute);margin:8px 0 0">${n ? n + " catatan diperbarui dari data yang ditempel." : "Tidak ada yang berubah — data di perangkat ini sudah yang terbaru."}</p></header><footer><button class="btn pri" data-act="close">OK</button></footer>`,
+        `<header><h2>Progress merged</h2><p style="color:var(--mute);margin:8px 0 0">${n ? n + (n === 1 ? " record" : " records") + " updated from the pasted data." : "Nothing changed — the data on this device is already up to date."}</p></header><footer><button class="btn pri" data-act="close">OK</button></footer>`,
       );
     } catch (e) {
       const msg =
         e && e.message === "browser"
-          ? "Browser ini belum mendukung kode terkompresi. Coba pakai Chrome versi terbaru."
-          : "Kode tidak dikenali. Pastikan seluruh kode tersalin utuh, dari KGD1. sampai karakter terakhir.";
+          ? "This browser doesn't support compressed codes yet. Try the latest version of Chrome."
+          : "Code not recognized. Make sure the whole code was copied, from KGD1. to the last character.";
       if (msgEl) {
         msgEl.textContent = msg;
         msgEl.classList.add("bad");
       } else
         modal(
-          `<header><h2>Gagal memuat</h2><p style="color:var(--mute);margin:8px 0 0">${esc(msg)}</p></header><footer><button class="btn pri" data-act="close">OK</button></footer>`,
+          `<header><h2>Couldn't load</h2><p style="color:var(--mute);margin:8px 0 0">${esc(msg)}</p></header><footer><button class="btn pri" data-act="close">OK</button></footer>`,
         );
     }
   }
@@ -890,8 +932,8 @@
         } catch (err) {}
       }
       msg.textContent = ok
-        ? "Tersalin ✓"
-        : "Tidak bisa menyalin otomatis — tekan lama teks di atas, pilih semua, lalu Salin.";
+        ? "Copied ✓"
+        : "Couldn't copy automatically — long-press the text above, select all, then copy.";
       msg.classList.toggle("good", ok);
     }
     if (e.target.id === "syDoImport") {
@@ -902,7 +944,7 @@
   $("#syDl").addEventListener("click", () => {
     const a = document.createElement("a");
     a.href = URL.createObjectURL(new Blob([packJSON()], { type: "application/json" }));
-    a.download = "progres-kuis-geografi-" + new Date().toISOString().slice(0, 10) + ".json";
+    a.download = "geography-quiz-progress-" + new Date().toISOString().slice(0, 10) + ".json";
     document.body.appendChild(a);
     a.click();
     a.remove();
@@ -1017,7 +1059,7 @@
       order: null,
       cur: null,
       tries: 0,
-      practice: reg === "latih",
+      practice: reg === "practice",
     };
     if (sv) {
       Object.assign(Q.st, sv.st);
@@ -1029,10 +1071,10 @@
     }
     const sub = Q.m.learn
       ? Q.m.sec === "A"
-        ? "Klik negara untuk melihat info"
-        : "Klik wilayah untuk melihat info"
+        ? "Click a country to see its info"
+        : "Click a territory to see its info"
       : Q.practice
-      ? "Latihan soal yang sering salah"
+      ? "Practice: most missed questions"
       : SECN[Q.m.sec] + (reg && reg !== "all" ? " · " + REGN[reg] : "");
     $("#qTitle").innerHTML = esc(Q.m.t) + "<small>" + esc(sub) + "</small>";
     updScore();
@@ -1066,7 +1108,7 @@
   function updScore() {
     const k = counts();
     $("#qScore").innerHTML = `<b>${k.ok}</b>/${Q.list.length}`;
-    $("#qScore").title = `${k.ok} benar, ${k.no} salah, ${k.q} belum`;
+    $("#qScore").title = `${k.ok} correct, ${k.no} wrong, ${k.q} left`;
   }
   function saveQ() {
     if (!Q || Q.practice || Q.done || !Q.t0) return;
@@ -1090,9 +1132,21 @@
     el.className = "fb " + cls;
     el.innerHTML = html;
   }
+  // label jawaban: untuk bendera bersama, sebut semua wilayah pemiliknya
+  const lbl = (c) =>
+    Q && Q.m.item === "flag" && FS[c] ? [byC[c], ...FS[c]].map((x) => x.n).join(" / ") : label(byC[c]);
+  function judgeQ(input, code) {
+    const r = judge(input, code, Q.m.ask);
+    if (!r || r.ok || Q.m.item !== "flag" || !FS[code]) return r;
+    for (const x of FS[code]) {
+      const r2 = judge(input, x.c, "name");
+      if (r2 && r2.ok) return r2;
+    }
+    return r;
+  }
   function submit(code, input, fbEl) {
     const e = byC[code],
-      r = judge(input, code, Q.m.ask);
+      r = judgeQ(input, code);
     if (!r) return null;
     Q.st[code] = r.ok ? "ok" : "no";
     Q.typed[code] = input.trim();
@@ -1102,17 +1156,17 @@
         fbEl,
         r.ok ? "ok" : "no",
         r.ok
-          ? `✓ Benar — <b>${esc(e.cap)}</b>, ibu kota ${esc(e.n)}`
-          : `✗ Salah — ibu kota ${esc(e.n)}: <b>${esc(e.cap)}</b>`,
+          ? `✓ Correct — <b>${esc(e.cap)}</b>, capital of ${esc(e.n)}`
+          : `✗ Wrong — the capital of ${esc(e.n)} is <b>${esc(e.cap)}</b>`,
       );
     else
       feedback(
         fbEl,
         r.ok ? "ok" : "no",
         r.ok
-          ? `✓ Benar — <b>${esc(label(e))}</b>` +
-              (r.fuzzy ? ' <span style="color:var(--mute)">(ejaan dimaafkan)</span>' : "")
-          : `✗ Salah — jawabannya <b>${esc(label(e))}</b>`,
+          ? `✓ Correct — <b>${esc(lbl(code))}</b>` +
+              (r.fuzzy ? ' <span style="color:var(--mute)">(spelling forgiven)</span>' : "")
+          : `✗ Wrong — the answer is <b>${esc(lbl(code))}</b>`,
       );
     updScore();
     saveQ();
@@ -1135,7 +1189,7 @@
       for (const c of Q.list) paint(c);
       if (Q.m.click) {
         Q.cur = null;
-        $("#mPrompt").textContent = "Kuis selesai. Ketuk wilayah mana pun untuk melihat namanya.";
+        $("#mPrompt").textContent = "Quiz finished. Tap any place to see its name.";
       }
     } else {
       gridPaintAll();
@@ -1150,14 +1204,14 @@
     const li = (c) => {
       const e = byC[c];
       const ans =
-        Q.m.ask === "cap" ? `<b>${esc(e.cap)}</b> <span>— ${esc(e.n)}</span>` : `<b>${esc(label(e))}</b>`;
-      return `<li>${ans}${Q.typed[c] ? ` <span>· kamu: “${esc(Q.typed[c])}”</span>` : ""}</li>`;
+        Q.m.ask === "cap" ? `<b>${esc(e.cap)}</b> <span>— ${esc(e.n)}</span>` : `<b>${esc(lbl(c))}</b>`;
+      return `<li>${ans}${Q.typed[c] ? ` <span>· you: “${esc(Q.typed[c])}”</span>` : ""}</li>`;
     };
     const pct = Math.round((k.ok / Q.list.length) * 100);
-    modal(`<header><h2>${gaveUp ? "Menyerah" : "Selesai!"}${isBest && k.ok ? " · Rekor baru" : ""}</h2>
-    <div class="big-sc">${k.ok}<small> / ${Q.list.length} benar · ${pct}% · ${fmt(Q.el)}</small></div></header>
-    <div class="lst">${wrong.length ? `<h3>${Q.m.click ? "Tidak ketemu" : "Salah"} (${wrong.length})</h3><ul>${wrong.map(li).join("")}</ul>` : ""}${miss.length ? `<h3>Belum terjawab (${miss.length})</h3><ul>${miss.map(li).join("")}</ul>` : ""}${!wrong.length && !miss.length ? "<h3>Sempurna — semua benar.</h3>" : ""}</div>
-    <footer><button class="btn" data-act="menu">Menu</button><button class="btn" data-act="close">Lihat ${Q.m.kind === "map" ? "peta" : "jawaban"}</button><button class="btn pri" data-act="again">Ulangi</button></footer>`);
+    modal(`<header><h2>${gaveUp ? "Gave up" : "Finished!"}${isBest && k.ok ? " · New best" : ""}</h2>
+    <div class="big-sc">${k.ok}<small> / ${Q.list.length} correct · ${pct}% · ${fmt(Q.el)}</small></div></header>
+    <div class="lst">${wrong.length ? `<h3>${Q.m.click ? "Not found" : "Wrong"} (${wrong.length})</h3><ul>${wrong.map(li).join("")}</ul>` : ""}${miss.length ? `<h3>Unanswered (${miss.length})</h3><ul>${miss.map(li).join("")}</ul>` : ""}${!wrong.length && !miss.length ? "<h3>Perfect — all correct.</h3>" : ""}</div>
+    <footer><button class="btn" data-act="menu">Menu</button><button class="btn" data-act="close">View ${Q.m.kind === "map" ? "map" : "answers"}</button><button class="btn pri" data-act="again">Play again</button></footer>`);
   }
   let PENDING = null;
   function modal(html) {
@@ -1225,7 +1279,7 @@
   $("#giveBtn").addEventListener("click", () => {
     if (!Q || Q.done) return;
     modal(
-      `<header><h2>Menyerah sekarang?</h2><p style="color:var(--mute);margin:8px 0 0">Soal yang belum dijawab akan ditandai dan jawabannya ditampilkan.</p></header><footer><button class="btn" data-act="close">Lanjut main</button><button class="btn pri" data-act="give">Ya, menyerah</button></footer>`,
+      `<header><h2>Give up now?</h2><p style="color:var(--mute);margin:8px 0 0">Unanswered questions will be marked and their answers shown.</p></header><footer><button class="btn" data-act="close">Keep playing</button><button class="btn pri" data-act="give">Yes, give up</button></footer>`,
     );
   });
 
@@ -1238,6 +1292,7 @@
     unitOwner = [],
     entPaths = {},
     entCirc = {},
+    hlEls = {},
     built = false;
   const cam = { cx: 0, cy: 0, z: 1 };
   let com = { cx: 0, cy: 0, z: 1 };
@@ -1246,11 +1301,17 @@
     built = true;
     const vw = MAP.vb[2],
       html = MAP.units.map((u, i) => `<path data-u="${i}" d="${u[3]}"/>`).join("");
+    const hl = Object.entries(MAP.hl || {})
+      .map(([k, d]) => `<path data-h="${k}" class="sel" style="display:none" d="${d}"/>`)
+      .join("");
     svg.innerHTML = COPIES.map(
-      (k) => `<g transform="translate(${k * vw} 0)"><g class="gu">${html}</g><g class="gc"></g></g>`,
+      (k) =>
+        `<g transform="translate(${k * vw} 0)"><g class="gu">${html}</g><g class="ghl">${hl}</g><g class="gc"></g></g>`,
     ).join("");
     unitEls = [...svg.querySelectorAll(".gu")].map((g) => [...g.children]);
     circG = [...svg.querySelectorAll(".gc")];
+    hlEls = {};
+    for (const p of svg.querySelectorAll(".ghl path")) (hlEls[p.dataset.h] = hlEls[p.dataset.h] || []).push(p);
   }
   function dims() {
     const r = board.getBoundingClientRect();
@@ -1386,10 +1447,23 @@
       cy = (y0 + y1) / 2;
     return cx > v.x && cx < v.x + v.w && cy > v.y && cy < v.y + v.h && (x1 - x0) * v.s > 3;
   }
+  // kotak batas wilayah; untuk wilayah sorotan = gabungan bentuk yang disorot
+  function bbOf(c) {
+    if (MAP.ent[c]) return MAP.ent[c].bb;
+    const e = byC[c];
+    const bbs = ((e && e.hl) || []).map((k) => MAP.ent[k.replace("#", "")]).filter(Boolean).map((i) => i.bb);
+    if (!bbs.length) return null;
+    return [
+      Math.min(...bbs.map((b) => b[0])),
+      Math.min(...bbs.map((b) => b[1])),
+      Math.max(...bbs.map((b) => b[2])),
+      Math.max(...bbs.map((b) => b[3])),
+    ];
+  }
   function focusEnt(c) {
-    const info = MAP.ent[c];
-    if (!info) return;
-    const [x0, y0, x1, y1] = info.bb;
+    const bb = bbOf(c);
+    if (!bb) return;
+    const [x0, y0, x1, y1] = bb;
     const { W, H } = dims();
     const b = base(W, H);
     const w = Math.max(x1 - x0, 1),
@@ -1537,15 +1611,10 @@
   function nonQuizName(k) {
     const e = byC[k];
     if (NONQ[k]) return NONQ[k];
-    if (!e) return "Wilayah lain";
-    if (inSec(e, Q.m.sec)) return e.n + " — tidak termasuk kuis ini";
-    if (Q.m.learn) return e.n + (Q.m.sec === "A" ? " — ada di Belajar wilayah (B)" : " — ada di Belajar negara (A)");
-    return (
-      e.n +
-      (Q.m.sec === "A"
-        ? " — wilayah (bagian B)"
-        : " — negara (bagian A)")
-    );
+    if (!e) return "Other area";
+    if (inSec(e, Q.m.sec)) return e.n + " — not part of this quiz";
+    if (Q.m.learn) return e.n + (Q.m.sec === "A" ? " — see Learn the territories (B)" : " — see Learn the countries (A)");
+    return e.n + (Q.m.sec === "A" ? " — territory (section B)" : " — country (section A)");
   }
   function revealText(c) {
     const e = byC[c];
@@ -1574,7 +1643,7 @@
       const { W, H, L, T } = dims(),
         v = viewOf(cam, W, H);
       flyTo({ cx: v.x + (x - L) / v.s, cy: v.y + (y - T) / v.s, z: Math.min(500, cam.z * 3) });
-      toast("Beberapa wilayah bertumpuk — peta diperbesar, ketuk lagi.");
+      toast("Several places overlap here — zoomed in, tap again.");
       return;
     }
     const h = entAt(x, y);
@@ -1596,7 +1665,7 @@
     }
     if (Q.done) return;
     if (Q.m.free) {
-      toast("Belum terjawab — ketik namanya di bawah.");
+      toast("Not answered yet — type its name below.");
       return;
     }
     if (Q.m.click) {
@@ -1653,13 +1722,14 @@
     for (const el of entCirc[c] || []) el.parentNode.appendChild(el);
     $("#mPrompt").innerHTML =
       Q.m.ask === "cap"
-        ? `<b>Wilayah terpilih.</b> Apa ibu kotanya?`
-        : `<b>Wilayah terpilih.</b> Apa namanya?`;
+        ? `<b>Selected.</b> What is its capital?`
+        : `<b>Selected.</b> What is it called?`;
     const inp = $("#mIn");
     inp.focus({ preventScroll: true });
   }
   function deselect() {
     $("#lCard").hidden = true;
+    hlClear();
     if (!Q || !Q.sel) return;
     const c = Q.sel;
     Q.sel = null;
@@ -1671,31 +1741,31 @@
     if (Q.m.learn) {
       $("#mPrompt").textContent =
         Q.m.sec === "A"
-          ? "Klik negara di peta untuk melihat bendera dan ibu kotanya, atau cari namanya di bawah."
-          : "Klik wilayah (atau lingkarannya) di peta untuk melihat info, atau cari namanya di bawah.";
+          ? "Click a country on the map to see its flag and capital, or search for it below."
+          : "Click a territory (or its circle) on the map to see its info, or search for it below.";
       return;
     }
     if (Q.m.free) {
       $("#mPrompt").textContent =
-        "Ketik nama " +
-        (Q.m.sec === "A" ? "negara" : "wilayah") +
-        " apa saja — jawaban benar langsung diterima tanpa menekan Enter.";
+        "Type any " +
+        (Q.m.sec === "A" ? "country" : "territory") +
+        " name — correct answers are accepted without pressing Enter.";
       return;
     }
     if (Q.m.click) {
       const e = byC[Q.cur];
       $("#mPrompt").innerHTML = e
-        ? `Temukan di peta: <b>${esc(label(e))}</b>` +
-          (Q.tries ? ` <span style="color:var(--no)">· salah ${Q.tries}/3</span>` : "")
+        ? `Find on the map: <b>${esc(label(e))}</b>` +
+          (Q.tries ? ` <span style="color:var(--no)">· wrong ${Q.tries}/3</span>` : "")
         : "";
       return;
     }
     $("#mPrompt").textContent =
       Q.m.ask === "cap"
-        ? "Klik sebuah wilayah di peta, lalu ketik ibu kotanya."
+        ? "Click a place on the map, then type its capital."
         : Q.m.sec === "A"
-          ? "Klik sebuah negara di peta, lalu ketik namanya."
-          : "Klik wilayah (atau lingkarannya) di peta, lalu ketik namanya.";
+          ? "Click a country on the map, then type its name."
+          : "Click a territory (or its circle) on the map, then type its name.";
   }
   // standard mode: select then type
   $("#mForm").addEventListener("submit", (e) => {
@@ -1711,7 +1781,7 @@
     }
     const inp = $("#mIn");
     if (!Q.sel) {
-      feedback($("#mFb"), "info", "Pilih dulu wilayah di peta.");
+      feedback($("#mFb"), "info", "Select a place on the map first.");
       return;
     }
     if (!inp.value.trim()) return;
@@ -1758,8 +1828,8 @@
           $("#mFb"),
           "info",
           done
-            ? "Sudah dijawab."
-            : "Tidak cocok dengan " + (Q.m.sec === "A" ? "negara" : "wilayah") + " mana pun di kuis ini.",
+            ? "Already answered."
+            : "Doesn't match any " + (Q.m.sec === "A" ? "country" : "territory") + " in this quiz.",
         );
       }
       return;
@@ -1780,7 +1850,7 @@
       "ok",
       "✓ " +
         hits.map((c) => "<b>" + esc(label(byC[c])) + "</b>").join(", ") +
-        (hits.some((c) => !inView(c)) ? ' <span style="color:var(--mute)">(di luar layar)</span>' : ""),
+        (hits.some((c) => !inView(c)) ? ' <span style="color:var(--mute)">(off screen)</span>' : ""),
     );
     updScore();
     saveQ();
@@ -1807,13 +1877,13 @@
       Q.st[t] = "ok";
       stat(t, true);
       paint(t);
-      feedback($("#mFb"), "ok", `✓ Benar — <b>${esc(label(byC[t]))}</b>`);
+      feedback($("#mFb"), "ok", `✓ Correct — <b>${esc(label(byC[t]))}</b>`);
       Q.tries = 0;
       Q.cur = nextClick(t);
     } else {
       Q.tries++;
       flash(c, "bad", 700);
-      toast("✗ Itu " + label(byC[c]));
+      toast("✗ That's " + label(byC[c]));
       if (Q.tries >= 3) {
         Q.st[t] = "no";
         stat(t, false);
@@ -1821,7 +1891,7 @@
         feedback(
           $("#mFb"),
           "no",
-          `✗ Tiga kali salah — <b>${esc(label(byC[t]))}</b> ada di sini (ditandai merah).`,
+          `✗ Three wrong tries — <b>${esc(label(byC[t]))}</b> is here (marked in red).`,
         );
         if (!inView(t)) focusEnt(t);
         Q.tries = 0;
@@ -1844,20 +1914,20 @@
   async function startMap(key) {
     show("#vMap");
     $("#mLoad").hidden = false;
-    $("#mLoad").textContent = "Memuat peta…";
+    $("#mLoad").textContent = "Loading map…";
     const m = Q.m;
     $("#mIn").hidden = !!m.click;
     $("#mForm .pri").hidden = !!m.click;
-    $("#mForm .pri").textContent = m.learn ? "Cari" : "Jawab";
+    $("#mForm .pri").textContent = m.learn ? "Search" : "Answer";
     $("#mCancel").hidden = !!(m.free || m.click || m.learn);
     $("#mRand").hidden = !!(m.free || m.click || m.learn);
     $("#mSkip").hidden = !m.click;
     $("#mIn").placeholder = m.free
-      ? "Ketik nama di sini…"
+      ? "Type a name here…"
       : m.learn
         ? m.sec === "A"
-          ? "Cari negara atau ibu kota…"
-          : "Cari wilayah atau ibu kota…"
+          ? "Search for a country or capital…"
+          : "Search for a territory or capital…"
         : "";
     $("#lCard").hidden = true;
     if (m.learn) learnPrepare();
@@ -1879,7 +1949,7 @@
           : MAP.vbAll;
       if (!MAP.p2d) MAP.p2d = [];
     } catch (err) {
-      $("#mLoad").textContent = "Peta gagal dimuat. Muat ulang halaman.";
+      $("#mLoad").textContent = "The map failed to load. Reload the page.";
       return;
     }
     if (!Q || Q.key !== key) return;
@@ -1947,13 +2017,13 @@
     const t = G.tiles[c];
     if (!t) return;
     t.className = "tile " + Q.st[c] + (G.cur === c && !Q.done ? " cur" : "");
-    if (Q.st[c] !== "q") t.querySelector(".nm").textContent = byC[c].n;
+    if (Q.st[c] !== "q") t.querySelector(".nm").textContent = lbl(c);
   }
   function gridPaintAll() {
     for (const c of Q.list) gridPaint(c);
     if (Q.done) {
       $("#gBig").innerHTML = "";
-      $("#gPrompt").textContent = "Kuis selesai. Ketuk kotak mana pun untuk melihat jawabannya.";
+      $("#gPrompt").textContent = "Quiz finished. Tap any tile to see its answer.";
     }
   }
   function setCur(c, scroll) {
@@ -1965,7 +2035,7 @@
     gridPaint(c);
     $("#gBig").innerHTML = itemHTML(c, true);
     $("#gPrompt").innerHTML =
-      `Soal <b>${G.order.indexOf(c) + 1}</b> dari ${G.order.length}: ${Q.m.item === "flag" ? "bendera ini milik" : "bentuk ini adalah"} ${Q.m.sec === "A" ? "negara" : "wilayah"} apa?`;
+      `Question <b>${G.order.indexOf(c) + 1}</b> of ${G.order.length}: which ${Q.m.sec === "A" ? "country" : "territory"} ${Q.m.item === "flag" ? "has this flag" : "has this shape"}?`;
     if (scroll)
       G.tiles[c].scrollIntoView({
         block: "nearest",
@@ -1983,7 +2053,7 @@
   }
   async function startGrid(key) {
     show("#vGrid");
-    $("#gGrid").innerHTML = '<p class="fb info">Memuat…</p>';
+    $("#gGrid").innerHTML = '<p class="fb info">Loading…</p>';
     $("#gBig").innerHTML = "";
     feedback($("#gFb"), "info", "");
     $("#gIn").value = "";
@@ -1996,7 +2066,7 @@
         for (const [c, d] of a) SHAPES[c] = d;
       }
     } catch (err) {
-      $("#gGrid").innerHTML = '<p class="fb no">Data gagal dimuat. Muat ulang halaman.</p>';
+      $("#gGrid").innerHTML = '<p class="fb no">The data failed to load. Reload the page.</p>';
       return;
     }
     if (!Q || Q.key !== key) return;
@@ -2006,7 +2076,7 @@
     $("#gGrid").innerHTML = order
       .map(
         (c, i) =>
-          `<button type="button" class="tile q" data-c="${c}" aria-label="Soal ${i + 1}"><span class="th">${itemHTML(c, false)}</span><span class="nm"></span></button>`,
+          `<button type="button" class="tile q" data-c="${c}" aria-label="Question ${i + 1}"><span class="th">${itemHTML(c, false)}</span><span class="nm"></span></button>`,
       )
       .join("");
     for (const t of $("#gGrid").children) {
@@ -2030,8 +2100,8 @@
         $("#gFb"),
         "info",
         (Q.st[c] === "ok" ? "✓ " : "✗ ") +
-          esc(label(byC[c])) +
-          (Q.typed[c] ? ` · kamu: “${esc(Q.typed[c])}”` : ""),
+          esc(lbl(c)) +
+          (Q.typed[c] ? ` · you: “${esc(Q.typed[c])}”` : ""),
       );
       return;
     }
@@ -2065,43 +2135,74 @@
   /* ---------- mode Belajar: klik peta atau cari, tampilkan kartu info ---------- */
   function learnPrepare() {
     const sec = Q.m.sec,
-      pool = E.filter((e) => inSec(e, sec)).sort((a, b) => a.n.localeCompare(b.n, "id"));
+      pool = E.filter((e) => inSec(e, sec)).sort((a, b) => a.n.localeCompare(b.n, "en"));
     const caps = new Map();
     for (const e of pool)
       for (const c of e.cap ? e.cap.split(" / ") : []) caps.set(c, (caps.has(c) ? caps.get(c) + ", " : "") + e.n);
     $("#lList").innerHTML =
       pool.map((e) => `<option value="${esc(e.n)}"></option>`).join("") +
       [...caps]
-        .sort((a, b) => a[0].localeCompare(b[0], "id"))
-        .map(([c, n]) => `<option value="${esc(c)}" label="Ibu kota ${esc(n)}"></option>`)
+        .sort((a, b) => a[0].localeCompare(b[0], "en"))
+        .map(([c, n]) => `<option value="${esc(c)}" label="Capital of ${esc(n)}"></option>`)
         .join("");
     $("#mIn").setAttribute("list", "lList");
     loadFlags().catch(() => {});
   }
+  function hlClear() {
+    if (!Q || !Q.hl) return;
+    for (const k of Q.hl) {
+      if (k[0] === "#") for (const p of hlEls[k.slice(1)] || []) p.style.display = "none";
+      else paint(k);
+    }
+    Q.hl = null;
+  }
+  // sorot wilayah yang tidak punya bentuk sendiri (Balearic Islands, Crimean Tatars, klaim Antartika, ...)
+  function hlShow(c) {
+    const e = byC[c];
+    if (!e || !e.hl) return false;
+    Q.hl = e.hl;
+    for (const k of e.hl) {
+      if (k[0] === "#") for (const p of hlEls[k.slice(1)] || []) p.style.display = "";
+      else {
+        for (const p of entPaths[k] || []) p.setAttribute("class", "sel");
+        for (const el of entCirc[k] || []) {
+          el.setAttribute("class", "sel");
+          el.parentNode.appendChild(el);
+        }
+      }
+    }
+    return true;
+  }
+  const onMapOf = (c) =>
+    (entPaths[c] && entPaths[c].length) || (entCirc[c] && entCirc[c].length) || !!(byC[c] && byC[c].hl);
   function learnShow(c, fly) {
+    hlClear();
     const prev = Q.sel;
     Q.sel = c;
     if (prev && prev !== c) paint(prev);
     paint(c);
     for (const el of entCirc[c] || []) el.parentNode.appendChild(el);
+    hlShow(c);
     $("#toast").hidden = true;
     learnCard(c);
-    const onMap = (entPaths[c] && entPaths[c].length) || (entCirc[c] && entCirc[c].length);
+    const onMap = onMapOf(c);
     if (fly && onMap) focusEnt(c);
-    if (!onMap) toast(byC[c].n + " tidak digambar di peta.");
+    if (!onMap) toast(byC[c].n + " isn't drawn on the map.");
   }
   async function learnCard(c) {
     const e = byC[c],
       card = $("#lCard");
     const status = e.g === "ter" && e.o ? `<dt>Status</dt><dd>${esc(e.o)}</dd>` : "";
+    const also = (ALSO[c] || []).filter((x) => byC[x] && inSec(byC[x], Q.m.sec));
     card.innerHTML =
-      `<button class="lx" type="button" aria-label="Tutup">×</button>` +
-      `<div class="lflag" id="lFlag">${e.f ? "" : '<span>Tidak ada bendera</span>'}</div>` +
+      `<button class="lx" type="button" aria-label="Close">×</button>` +
+      `<div class="lflag" id="lFlag">${e.f ? "" : "<span>No flag</span>"}</div>` +
       `<div class="linfo"><h3>${esc(e.n)}</h3>` +
-      `<dl><dt>Ibu kota</dt><dd>${e.cap ? esc(e.cap) : '<span class="lmu">Tidak ada</span>'}</dd>${status}</dl>` +
-      ((entPaths[c] && entPaths[c].length) || (entCirc[c] && entCirc[c].length)
-        ? `<button class="btn lzoom" type="button">Perbesar di peta</button>`
+      `<dl><dt>Capital</dt><dd>${e.cap ? esc(e.cap) : '<span class="lmu">None</span>'}</dd>${status}</dl>` +
+      (also.length
+        ? `<p class="lalso">Also here: ${also.map((x) => `<button type="button" data-c="${x}">${esc(byC[x].n)}</button>`).join(", ")}</p>`
         : "") +
+      (onMapOf(c) ? `<button class="btn lzoom" type="button">Zoom in on the map</button>` : "") +
       `</div>`;
     card.hidden = false;
     if (!e.f) return;
@@ -2113,11 +2214,16 @@
     const f = FLAGS[c],
       box = $("#lFlag");
     if (!Q || Q.sel !== c || !box) return;
-    box.innerHTML = f ? `<img src="${f.url}" alt="Bendera ${esc(e.n)}">` : "<span>Tidak ada bendera</span>";
+    box.innerHTML = f ? `<img src="${f.url}" alt="Flag of ${esc(e.n)}">` : "<span>No flag</span>";
   }
   $("#lCard").addEventListener("click", (ev) => {
+    const al = ev.target.closest(".lalso button");
     if (ev.target.closest(".lx")) deselect();
     else if (ev.target.closest(".lzoom") && Q && Q.sel) focusEnt(Q.sel);
+    else if (al && Q && Q.m.learn) {
+      feedback($("#mFb"), "ok", `<b>${esc(byC[al.dataset.c].n)}</b>`);
+      learnShow(al.dataset.c, true);
+    }
   });
   // cari: nama atau ibu kota, persis dulu, lalu salah ketik kecil, lalu awalan
   function learnFind(text, exactOnly) {
@@ -2157,7 +2263,7 @@
       $("#mFb"),
       "ok",
       r.kind === "cap"
-        ? `<b>${esc(byC[r.c].cap)}</b> adalah ibu kota <b>${esc(byC[r.c].n)}</b>`
+        ? `<b>${esc(byC[r.c].cap)}</b> is the capital of <b>${esc(byC[r.c].n)}</b>`
         : `<b>${esc(byC[r.c].n)}</b>`,
     );
     if (coarse) inp.blur();
@@ -2190,12 +2296,12 @@
       const u = Q.m.sec === "A" && MAP.units.find((x) => x[0] === r.other && x[1] && Q.set.has(x[1]));
       if (u) {
         learnGo({ c: u[1], kind: "name" });
-        feedback($("#mFb"), "info", `<b>${esc(o.n)}</b> termasuk wilayah <b>${esc(byC[u[1]].n)}</b>. Infonya ada di Belajar wilayah (B).`);
+        feedback($("#mFb"), "info", `<b>${esc(o.n)}</b> belongs to <b>${esc(byC[u[1]].n)}</b>. Its own info is in Learn the territories (B).`);
       } else
         feedback(
           $("#mFb"),
           "info",
-          `<b>${esc(o.n)}</b> ada di ${Q.m.sec === "A" ? "Belajar wilayah (B)" : "Belajar negara (A)"}.`,
+          `<b>${esc(o.n)}</b> is in ${Q.m.sec === "A" ? "Learn the territories (B)" : "Learn the countries (A)"}.`,
         );
       return;
     }
@@ -2203,14 +2309,14 @@
       feedback(
         $("#mFb"),
         "info",
-        "Ada beberapa yang cocok: " +
+        "Several matches: " +
           r.many.slice(0, 6).map(esc).join(", ") +
           (r.many.length > 6 ? ", …" : "") +
-          " — ketik lebih lengkap.",
+          " — type more of the name.",
       );
       return;
     }
-    feedback($("#mFb"), "info", "Tidak ditemukan. Coba ejaan lain, atau nama dalam bahasa Inggris.");
+    feedback($("#mFb"), "info", "Not found. Try another spelling.");
   }
 
   /* ---------- routing ---------- */
@@ -2227,7 +2333,7 @@
     saveQ();
     stopTimer();
     let list;
-    if (reg === "latih") {
+    if (reg === "practice") {
       if (!PRACTICE || PRACTICE.key !== key || !PRACTICE.codes.length) {
         location.hash = "";
         return;
@@ -2238,7 +2344,7 @@
       location.hash = "";
       return;
     }
-    const sv = reg === "latih" || MODES[key].learn ? null : loadSave(key, reg, list);
+    const sv = reg === "practice" || MODES[key].learn ? null : loadSave(key, reg, list);
     if (sv) {
       if (!Q) {
         show("#menu");
@@ -2248,7 +2354,7 @@
       const ok = Object.values(sv.st).filter((v) => v === "ok").length,
         done = Object.values(sv.st).filter((v) => v !== "q").length;
       modal(
-        `<header><h2>Lanjutkan kuis?</h2><p style="color:var(--mute);margin:8px 0 0">${esc(MODES[key].t)} · ${esc(SECN[MODES[key].sec])}${reg !== "all" ? " · " + esc(REGN[reg]) : ""}<br>Tersimpan: ${done} dari ${list.length} soal dijawab (${ok} benar), waktu ${fmt(sv.el)}.</p></header><footer><button class="btn" data-act="fresh">Mulai baru</button><button class="btn pri" data-act="resume">Lanjutkan</button></footer>`,
+        `<header><h2>Resume quiz?</h2><p style="color:var(--mute);margin:8px 0 0">${esc(MODES[key].t)} · ${esc(SECN[MODES[key].sec])}${reg !== "all" ? " · " + esc(REGN[reg]) : ""}<br>Saved: ${done} of ${list.length} answered (${ok} correct), time ${fmt(sv.el)}.</p></header><footer><button class="btn" data-act="fresh">Start over</button><button class="btn pri" data-act="resume">Resume</button></footer>`,
       );
       return;
     }
@@ -2257,7 +2363,11 @@
   function route() {
     const h = decodeURIComponent(location.hash.slice(1));
     const [k, r] = h.split("@");
-    if (MODES[k]) start(k, r && (REGN[r] || r === "latih") ? r : "all");
+    if (!MODES[k] && MODES[newKey(k)]) {
+      location.replace("#" + newKey(k) + (r && REGN[r] ? "@" + r : ""));
+      return;
+    }
+    if (MODES[k]) start(k, r && (REGN[r] || r === "practice") ? r : "all");
     else {
       saveQ();
       stopTimer();

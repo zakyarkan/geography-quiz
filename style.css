@@ -618,6 +618,28 @@ body.learnmode .mleg {
 #board path.l {
   fill: color-mix(in srgb, var(--q) 55%, var(--land));
 }
+/* sorotan Belajar untuk wilayah tanpa bentuk sendiri (klaim Antartika yang tumpang tindih) */
+#board .ghl path {
+  fill: color-mix(in srgb, var(--sel) 40%, transparent);
+  stroke: var(--sel);
+  stroke-width: 2px;
+  pointer-events: none;
+}
+.lcard .lalso {
+  margin: 10px 0 0;
+  color: var(--mute);
+  font-size: calc(14px * var(--fs));
+}
+.lcard .lalso button {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--sel);
+  font: inherit;
+  font-weight: 600;
+  text-decoration: underline;
+  cursor: pointer;
+}
 .lcard {
   position: absolute;
   left: 12px;

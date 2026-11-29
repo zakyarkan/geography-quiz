@@ -1,7 +1,7 @@
 {
-  "name": "Kuis Geografi Dunia",
-  "short_name": "Kuis Geografi",
-  "lang": "id",
+  "name": "World Geography Quiz",
+  "short_name": "Geo Quiz",
+  "lang": "en",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",

@@ -1,9 +1,9 @@
 <!DOCTYPE html>
-<html lang="id">
+<html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, interactive-widget=resizes-content">
-<title>Kuis Geografi Dunia</title>
+<title>World Geography Quiz</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Rubik:wght@400;500;600;700&display=swap" rel="stylesheet">
@@ -24,56 +24,56 @@
 <main id="menu">
   <div class="hero">
     <div class="hero-in">
-      <h1>Kuis Geografi Dunia</h1>
-      <p>Latihan ala JetPunk: nama di peta, ketik bebas, cari lokasi, bendera, ibu kota, dan bentuk negara. Benar jadi hijau, salah jadi merah, yang belum dijawab tetap kuning.</p>
-      <div class="banner"><canvas id="bannerCv" aria-label="Peta dunia" role="img"></canvas></div>
+      <h1>World Geography Quiz</h1>
+      <p>JetPunk-style practice: name places on the map, free typing, find on the map, flags, capitals and country shapes. Correct answers turn green, wrong ones red, and unanswered ones stay yellow.</p>
+      <div class="banner"><canvas id="bannerCv" aria-label="World map" role="img"></canvas></div>
     </div>
   </div>
   <div class="wrap">
     <section class="sec">
-      <h2><b>i</b> Belajar</h2>
-      <p class="sub">Jelajahi peta tanpa kuis: klik negara atau wilayah untuk melihat bendera, nama, dan ibu kotanya.</p>
+      <h2><b>i</b> Learn</h2>
+      <p class="sub">Explore the map without a quiz: click a country or territory to see its flag, name and capital.</p>
       <div class="cards" id="cardsL"></div>
     </section>
     <section class="sec">
-      <h2><b>A</b> Negara</h2>
+      <h2><b>A</b> Countries</h2>
       <p class="sub" id="subA"></p>
-      <div class="chips" id="chipsA" role="group" aria-label="Filter benua bagian A"></div>
+      <div class="chips" id="chipsA" role="group" aria-label="Section A continent filter"></div>
       <div class="cards" id="cardsA"></div>
     </section>
     <section class="sec">
-      <h2><b>B</b> Wilayah teritorial</h2>
+      <h2><b>B</b> Territories</h2>
       <p class="sub" id="subB"></p>
-      <div class="chips" id="chipsB" role="group" aria-label="Filter benua bagian B"></div>
+      <div class="chips" id="chipsB" role="group" aria-label="Section B continent filter"></div>
       <div class="cards" id="cardsB"></div>
     </section>
     <section class="sec" id="statSec">
-      <h2><b>%</b> Sering salah</h2>
-      <p class="sub">Soal yang paling sering kamu jawab salah atau lewatkan, dari semua kuis yang pernah kamu mainkan.</p>
+      <h2><b>%</b> Most missed</h2>
+      <p class="sub">The questions you get wrong or skip most often, across every quiz you have played.</p>
       <div class="stbar" id="stBar">
-        <select class="sel" id="stSel" aria-label="Pilih mode kuis"></select>
-        <button class="btn pri" type="button" id="stPlay">Latih soal-soal ini</button>
-        <button class="btn" type="button" id="stReset">Hapus</button>
+        <select class="sel" id="stSel" aria-label="Choose a quiz mode"></select>
+        <button class="btn pri" type="button" id="stPlay">Practice these</button>
+        <button class="btn" type="button" id="stReset">Clear</button>
       </div>
       <ol class="stlist" id="stList"></ol>
     </section>
     <section class="sec" id="sySec">
-      <h2><b>⇄</b> Sinkronisasi HP &amp; PC</h2>
+      <h2><b>⇄</b> Sync phone &amp; PC</h2>
       <p class="sub" id="sySub"></p>
-      <div class="systat"><span class="sydot wait" id="syDot" aria-hidden="true"></span><span id="syTxt" role="status">Memeriksa…</span></div>
+      <div class="systat"><span class="sydot wait" id="syDot" aria-hidden="true"></span><span id="syTxt" role="status">Checking…</span></div>
       <div class="stbar">
-        <button class="btn" type="button" id="syCopy">Salin kode progres</button>
-        <button class="btn" type="button" id="syPaste">Tempel kode</button>
-        <button class="btn" type="button" id="syDl" hidden>Unduh file progres</button>
-        <label class="btn" id="syUp" hidden>Muat file progres<input type="file" id="syFile" accept=".json,.txt,application/json,text/plain" hidden></label>
+        <button class="btn" type="button" id="syCopy">Copy progress code</button>
+        <button class="btn" type="button" id="syPaste">Paste code</button>
+        <button class="btn" type="button" id="syDl" hidden>Download progress file</button>
+        <label class="btn" id="syUp" hidden>Load progress file<input type="file" id="syFile" accept=".json,.txt,application/json,text/plain" hidden></label>
       </div>
     </section>
-    <p class="foot">Peta: proyeksi Miller, batas Natural Earth 1:10 juta (admin-0 dan admin-1), dengan Krimea dimasukkan ke Ukraina, Dataran Tinggi Golan ke Suriah, dan Yerusalem Timur ke Palestina. Bendera: svg-country-flags, flag-icons, region-flags, dan gambar dari kuis JetPunk “Territory flags” (bagian B). Ibu kota per November 2026 — mis. Guinea Khatulistiwa kini beribu kota Ciudad de la Paz. Progres, rekor, dan statistik tersimpan di browser masing-masing perangkat.</p>
+    <p class="foot">Map: Miller projection, Natural Earth 1:10m borders (admin-0 and admin-1) plus geoBoundaries for a few small areas, with Crimea shown as part of Ukraine, the Golan Heights as part of Syria and East Jerusalem as part of Palestine. Some territory, people and movement areas are approximate. Flags: svg-country-flags, flag-icons, region-flags and images from the JetPunk territory flag quizzes (section B). Capitals as of November 2026 — e.g. Equatorial Guinea’s capital is now Ciudad de la Paz. Progress, best scores and statistics are saved in each device’s browser.</p>
   </div>
 </main>
 
 <header class="top" id="top" hidden>
-  <button class="btn ico ghost" id="backBtn" aria-label="Kembali ke menu">
+  <button class="btn ico ghost" id="backBtn" aria-label="Back to menu">
     <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg>
   </button>
   <div class="tt" id="qTitle"></div>
@@ -81,30 +81,30 @@
     <span class="pill sc" id="qScore">0/0</span>
     <span class="pill" id="qTime">0:00</span>
   </div>
-  <button class="btn" id="giveBtn" aria-label="Menyerah"><span aria-hidden="true">⚑</span><span class="giveTxt"> Menyerah</span></button>
+  <button class="btn" id="giveBtn" aria-label="Give up"><span aria-hidden="true">⚑</span><span class="giveTxt"> Give up</span></button>
 </header>
 
 <section id="vMap" hidden>
   <div id="board">
     <svg id="mapSvg" xmlns="http://www.w3.org/2000/svg" preserveAspectRatio="xMidYMid meet"></svg>
     <div class="zoom">
-      <button type="button" id="zIn" aria-label="Perbesar">+</button>
-      <button type="button" id="zOut" aria-label="Perkecil">−</button>
-      <button type="button" id="zReset" aria-label="Tampilkan seluruh peta" style="font-size:17px">⟲</button>
+      <button type="button" id="zIn" aria-label="Zoom in">+</button>
+      <button type="button" id="zOut" aria-label="Zoom out">−</button>
+      <button type="button" id="zReset" aria-label="Show the whole map" style="font-size:17px">⟲</button>
     </div>
-    <div class="leg mleg"><span><i style="background:var(--q)"></i>Belum</span><span><i style="background:var(--ok)"></i>Benar</span><span><i style="background:var(--no)"></i>Salah</span></div>
+    <div class="leg mleg"><span><i style="background:var(--q)"></i>Unanswered</span><span><i style="background:var(--ok)"></i>Correct</span><span><i style="background:var(--no)"></i>Wrong</span></div>
     <div class="toast" id="toast" hidden></div>
     <div class="lcard" id="lCard" hidden></div>
-    <div class="load" id="mLoad">Memuat peta…</div>
+    <div class="load" id="mLoad">Loading map…</div>
   </div>
   <div class="bar">
     <form id="mForm" autocomplete="off">
       <div class="prompt" id="mPrompt"></div>
-      <input class="ans" id="mIn" type="text" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" enterkeyhint="go" aria-label="Jawaban">
-      <button class="btn pri">Jawab</button>
-      <button class="btn" type="button" id="mCancel">Batal</button>
-      <button class="btn" type="button" id="mRand" title="Pilih acak wilayah yang belum dijawab">Acak</button>
-      <button class="btn" type="button" id="mSkip" hidden>Lewati</button>
+      <input class="ans" id="mIn" type="text" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" enterkeyhint="go" aria-label="Answer">
+      <button class="btn pri">Answer</button>
+      <button class="btn" type="button" id="mCancel">Cancel</button>
+      <button class="btn" type="button" id="mRand" title="Pick a random unanswered place">Random</button>
+      <button class="btn" type="button" id="mSkip" hidden>Skip</button>
     </form>
     <div class="fb" id="mFb" aria-live="polite"></div>
     <datalist id="lList"></datalist>
@@ -118,15 +118,15 @@
       <div>
         <form id="gForm" autocomplete="off">
           <div class="prompt" id="gPrompt"></div>
-          <input class="ans" id="gIn" type="text" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" enterkeyhint="go" aria-label="Jawaban">
-          <button class="btn pri">Jawab</button>
-          <button class="btn" type="button" id="gSkip">Lewati</button>
+          <input class="ans" id="gIn" type="text" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" enterkeyhint="go" aria-label="Answer">
+          <button class="btn pri">Answer</button>
+          <button class="btn" type="button" id="gSkip">Skip</button>
         </form>
         <div class="fb" id="gFb" aria-live="polite"></div>
       </div>
     </div>
   </div>
-  <div class="grid" id="gGrid"><p class="fb info">Memuat…</p></div>
+  <div class="grid" id="gGrid"><p class="fb info">Loading…</p></div>
 </section>
 
 <div class="modal" id="modal" hidden><div class="dlg" role="dialog" aria-modal="true" id="dlg"></div></div>
