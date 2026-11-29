@@ -194,7 +194,7 @@
 {"c":"ZW","n":"Zimbabwe","e":"Zimbabwe","al":[],"cap":"Harare","ca":[],"g":"un","o":"","f":1,"m":1,"r":"af"},
 {"c":"VA","n":"Vatikan","e":"Vatican City","al":["Takhta Suci","Tahta Suci","Holy See","Vatican","Kota Vatikan"],"cap":"Kota Vatikan","ca":["Vatican City","Vatican","Vatikan"],"g":"obs","o":"Negara pengamat PBB","f":1,"m":1,"r":"eu"},
 {"c":"PS","n":"Palestina","e":"Palestine","al":["State of Palestine","Negara Palestina"],"cap":"Yerusalem Timur / Ramallah","ca":["Yerusalem Timur","Ramallah","East Jerusalem","Jerusalem","Yerusalem"],"g":"obs","o":"Negara pengamat PBB","f":1,"m":1,"r":"as"},
-{"c":"TW","n":"Taiwan","e":"Taiwan","al":["Republic of China","Republik Tiongkok","Chinese Taipei","Formosa"],"cap":"Taipei","ca":["Taibei"],"g":"ter","o":"Status diperdebatkan (diklaim Tiongkok)","f":1,"m":1,"r":"as"},
+{"c":"TW","n":"Taiwan","e":"Taiwan","al":["Republic of China","Republik Tiongkok","Chinese Taipei","Formosa"],"cap":"Taipei","ca":["Taibei"],"g":"un","o":"","f":1,"m":1,"r":"as"},
 {"c":"XK","n":"Kosovo","e":"Kosovo","al":["Kosova"],"cap":"Pristina","ca":["Prishtina","Prishtine"],"g":"ter","o":"Diakui sebagian negara","f":1,"m":1,"r":"eu"},
 {"c":"EH","n":"Sahara Barat","e":"Western Sahara","al":["Sahrawi","RDAS","SADR"],"cap":"El Aaiún","ca":["Laayoune","El Aaiun","Al Aaiun","Aaiun"],"g":"ter","o":"Sengketa (Maroko / RDAS)","f":1,"m":1,"r":"af"},
 {"c":"GL","n":"Greenland","e":"Greenland","al":["Grinlandia","Kalaallit Nunaat","Groenland"],"cap":"Nuuk","ca":["Godthab"],"g":"ter","o":"Kerajaan Denmark","f":1,"m":1,"r":"na"},
