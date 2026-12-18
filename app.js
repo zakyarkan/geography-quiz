@@ -1713,7 +1713,7 @@
     clearTimeout(flashT[c]);
     flashT[c] = setTimeout(() => paint(c), ms);
   }
-  function select(c) {
+  function select(c, noFocus) {
     const prev = Q.sel;
     Q.sel = c;
     if (prev) paint(prev);
@@ -1725,7 +1725,42 @@
         ? `<b>Selected.</b> What is its capital?`
         : `<b>Selected.</b> What is it called?`;
     const inp = $("#mIn");
-    inp.focus({ preventScroll: true });
+    if (!noFocus) inp.focus({ preventScroll: true });
+  }
+    /* auto-pilih: setelah menjawab, lanjut ke wilayah terdekat yang belum dijawab */
+  const autoOn = () => !!Q && !Q.done && Q.m.kind === "map" && !Q.m.free && !Q.m.click && !Q.m.learn;
+  function centerOf(c) {
+    const bb = bbOf(c);
+    return bb ? [(bb[0] + bb[2]) / 2, (bb[1] + bb[3]) / 2] : null;
+  }
+  function nearestOpen(from) {
+    const left = Q.list.filter((c) => Q.st[c] === "q" && c !== from);
+    if (!left.length) return null;
+    const a = centerOf(from);
+    if (!a) return left[Math.floor(Math.random() * left.length)];
+    const vw = MAP.vb[2];
+    let best = null,
+      bd = Infinity;
+    for (const c of left) {
+      const b = centerOf(c);
+      if (!b) continue;
+      let dx = Math.abs(a[0] - b[0]);
+      dx = Math.min(dx, vw - dx);
+      const d = dx * dx + (a[1] - b[1]) ** 2;
+      if (d < bd) {
+        bd = d;
+        best = c;
+      }
+    }
+    return best || left[0];
+  }
+  function autoGo(c, noFocus) {
+    select(c, noFocus);
+    focusEnt(c);
+  }
+  function autoStart() {
+    const left = Q.list.filter((c) => Q.st[c] === "q");
+    if (left.length) autoGo(left[Math.floor(Math.random() * left.length)], coarse);
   }
   function deselect() {
     $("#lCard").hidden = true;
@@ -1789,8 +1824,15 @@
     const r = submit(c, inp.value, $("#mFb"));
     if (r === null) return;
     inp.value = "";
-    Q.sel = null;
+        Q.sel = null;
     paint(c);
+    if (autoOn()) {
+      const n = nearestOpen(c);
+      if (n) {
+        autoGo(n);
+        return;
+      }
+    }
     setPrompt();
   });
   $("#mCancel").addEventListener("click", () => {
@@ -1984,6 +2026,7 @@
     commit();
     $("#mLoad").hidden = true;
     if (!m.learn) startTimer();
+    if (autoOn() && !Q.sel) autoStart();
     if (!coarse && !m.click) $("#mIn").focus({ preventScroll: true });
   }
 
