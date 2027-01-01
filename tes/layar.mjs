@@ -45,6 +45,8 @@ const jawab = async (p, n) => {
   }
   await p.waitForTimeout(700);
 };
+const cariLearn = async (p, t) => { await p.locator("#mIn").fill(t); await p.keyboard.press("Enter"); await p.waitForTimeout(900); };
+const menyerah = async (p) => { await p.locator("#giveBtn").click(); await p.locator('[data-act="give"]').click(); await p.waitForTimeout(400); };
 const LAYAR = {
   "menu-baru": { isi: {}, hash: "", penuh: true },
   menu: { isi: PROGRES, hash: "" },
@@ -55,8 +57,29 @@ const LAYAR = {
   "peta-b": { hash: "b-map", lalu: (p) => p.waitForTimeout(700) },
   "kisi-bendera": { hash: "a-flags", kisi: 25 },
   "kisi-bentuk": { hash: "a-shapes", kisi: 9 },
-  learn: { hash: "b-learn", lalu: async (p) => { await p.locator("#mIn").fill("Crimea"); await p.keyboard.press("Enter"); await p.waitForTimeout(900); } },
-  hasil: { hash: "a-map@sa", lalu: async (p) => { await jawab(p, 9); await p.locator("#giveBtn").click(); await p.locator('[data-act="give"]').click(); await p.waitForTimeout(400); } },
+  learn: { hash: "b-learn", lalu: (p) => cariLearn(p, "Crimea") },
+  "learn-awal": { hash: "a-learn", lalu: (p) => p.waitForTimeout(500) },
+  "learn-catatan": { hash: "a-learn", lalu: (p) => cariLearn(p, "Equatorial Guinea") },
+  "learn-tanpa-bentuk": { hash: "b-learn", lalu: (p) => cariLearn(p, "Berbers") },
+  "learn-tanpa-bendera": { hash: "b-learn", lalu: (p) => cariLearn(p, "Svalbard") },
+  "learn-sorotan": { hash: "b-learn", lalu: (p) => cariLearn(p, "British Antarctic Territory") },
+  "learn-banyak": { hash: "b-learn", lalu: (p) => cariLearn(p, "south") },
+  hasil: { hash: "a-map@sa", lalu: async (p) => { await jawab(p, 9); await menyerah(p); } },
+  "hasil-panjang": { hash: "a-capitals", lalu: async (p) => { await jawab(p, 12); await menyerah(p); } },
+  "hasil-sempurna": { hash: "a-type@sa", lalu: async (p) => { for (const e of Object.values(byC)) if (e.g !== "ter" && e.r === "sa") { await p.locator("#mIn").fill(e.n); await p.keyboard.press("Enter"); } await p.waitForTimeout(900); } },
+  "kisi-selesai": { hash: "a-flags@sa", kisi: 9, lalu: async (p) => { await menyerah(p); await p.locator('[data-act="close"]').click(); } },
+  "kisi-hasil": { hash: "a-flags@eu", kisi: 9, lalu: menyerah },
+  "cari-di-peta": { hash: "a-click", lalu: async (p) => { await p.mouse.click(200, 300); await p.waitForTimeout(300); } },
+  "konfirmasi-menyerah": { hash: "a-map", lalu: async (p) => { await p.waitForTimeout(700); await p.locator("#giveBtn").click(); } },
+  lanjutkan: { isi: PROGRES, hash: "a-capitals", diam: (p) => p.waitForTimeout(1800) },
+  "kode-progres": { isi: PROGRES, hash: "", lalu: async (p) => { await p.locator("#syCopy").click(); await p.waitForTimeout(300); } },
+  "tempel-kode": { isi: PROGRES, hash: "", lalu: async (p) => { await p.locator("#syPaste").click(); await p.locator("#syIn").fill("bukan kode"); await p.locator("#syDoImport").click(); await p.waitForTimeout(300); } },
+  "hapus-statistik": { isi: PROGRES, hash: "", lalu: (p) => p.locator("#stReset").click() },
+  luring: { isi: PROGRES, hash: "", lalu: async (p) => { await p.context().setOffline(true); await p.waitForTimeout(300); } },
+  memuat: { hash: "a-map", jaringan: (r) => (/map\.json/.test(r.request().url()) ? 0 : r.continue()), diam: (p) => p.waitForTimeout(700) },
+  "galat-peta": { hash: "a-map", jaringan: (r) => (/map\.json/.test(r.request().url()) ? r.abort() : r.continue()), diam: (p) => p.waitForTimeout(700) },
+  "galat-bendera": { hash: "a-flags", jaringan: (r) => (/flags\.json/.test(r.request().url()) ? r.abort() : r.continue()), diam: (p) => p.waitForTimeout(700) },
+  "galat-data": { hash: "", jaringan: (r) => (/entities\.json/.test(r.request().url()) ? r.abort() : r.continue()) },
 };
 const br = await chromium.launch({ args: ["--use-angle=swiftshader", "--enable-unsafe-swiftshader"] });
 const kerja = [];
@@ -66,10 +89,14 @@ async function satu([l, x, u, t]) {
     p = await ctx.newPage();
   await p.addInitScript(BENIH);
   if (x.isi) await p.addInitScript((d) => { for (const k in d) localStorage.setItem(k, JSON.stringify(d[k])); }, x.isi);
+  if (x.jaringan) await p.route("**/data/**", x.jaringan);
   await p.goto(`http://localhost:${PORT}/${x.hash ? "#" + x.hash : ""}`);
   if (process.env.GANTI) await p.addStyleTag({ content: process.env.GANTI });
-  if (!x.hash) await p.waitForTimeout(1800);
-  else if (x.kisi) {
+  if (x.diam) await x.diam(p);
+  else if (!x.hash) {
+    await p.waitForTimeout(1800);
+    if (x.lalu) await x.lalu(p);
+  } else if (x.kisi) {
     await p.locator(".tile").first().waitFor();
     for (let i = 0; i < x.kisi; i++) {
       const c = await p.locator(".tile.cur").getAttribute("data-c");
@@ -77,6 +104,7 @@ async function satu([l, x, u, t]) {
       await p.keyboard.press("Enter");
     }
     await p.waitForTimeout(700);
+    if (x.lalu) await x.lalu(p);
   } else {
     await p.locator("#mLoad").waitFor({ state: "hidden" });
     await x.lalu(p);

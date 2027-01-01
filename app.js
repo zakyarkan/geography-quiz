@@ -417,6 +417,7 @@
     click: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="5.5"/><path d="M12 3v5M12 16v5M3 12h5M16 12h5"/></svg>',
     flag: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 21V4h12.5l-3 4.25 3 4.25H6"/></svg>',
     cap: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="m12 7.3 1.4 2.9 3.2.45-2.3 2.25.55 3.2L12 14.6l-2.85 1.5.55-3.2-2.3-2.25 3.2-.45z"/></svg>',
+    tutup: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" aria-hidden="true"><path d="m6.5 6.5 11 11M17.5 6.5l-11 11"/></svg>',
     shape: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 6.5 5-2 3.5 2L18 5l2 5.5-2.5 3L18 18l-5 2-3.5-2.5L5 18l-1.5-5L6 10z"/></svg>',
   };
 
@@ -601,9 +602,11 @@
     $("#globeKet").innerHTML = mas.length
       ? `<span><i class="ok"></i><strong>${nOk}</strong> known</span><span><i class="no"></i><strong>${mas.length - nOk}</strong> to practise</span><span><i></i><strong>${nA - mas.length}</strong> not played</span>`
       : "Countries you get right turn green here.";
+    $("#luring").hidden = navigator.onLine;
     renderStats();
     syncUI();
   }
+  for (const ev of ["online", "offline"]) addEventListener(ev, () => ($("#luring").hidden = navigator.onLine));
   document.addEventListener("click", (e) => {
     const ch = e.target.closest(".chip");
     if (!ch) return;
@@ -1286,14 +1289,15 @@
       miss = Q.list.filter((c) => Q.st[c] === "miss");
     const li = (c) => {
       const e = byC[c];
-      const ans =
-        Q.m.ask === "cap" ? `<b>${esc(e.cap)}</b> <span>— ${esc(e.n)}</span>` : `<b>${esc(lbl(c))}</b>`;
-      return `<li>${ans}${Q.typed[c] ? ` <span>· you: “${esc(Q.typed[c])}”</span>` : ""}</li>`;
+      const ans = Q.m.ask === "cap" ? `<b>${esc(e.cap)}</b> <span>${esc(e.n)}</span>` : `<b>${esc(lbl(c))}</b>`;
+      return `<li><div>${ans}</div>${Q.typed[c] ? `<span class="ketik">You typed “${esc(Q.typed[c])}”</span>` : ""}</li>`;
     };
+    const daftar = (judul, kls, cs) => (cs.length ? `<h3>${judul} (${cs.length})</h3><ul class="${kls}">${cs.map(li).join("")}</ul>` : "");
     const pct = Math.round((k.ok / Q.list.length) * 100);
-    modal(`<header><h2>${gaveUp ? "Gave up" : "Finished!"}${isBest && k.ok ? " · New best" : ""}</h2>
-    <div class="big-sc">${k.ok}<small> / ${Q.list.length} correct · ${pct}% · ${fmt(Q.el)}</small></div></header>
-    <div class="lst">${wrong.length ? `<h3>${Q.m.click ? "Not found" : "Wrong"} (${wrong.length})</h3><ul>${wrong.map(li).join("")}</ul>` : ""}${miss.length ? `<h3>Unanswered (${miss.length})</h3><ul>${miss.map(li).join("")}</ul>` : ""}${!wrong.length && !miss.length ? "<h3>Perfect — all correct.</h3>" : ""}</div>
+    modal(`<header class="hasil"><h2>${gaveUp ? "Gave up" : "Finished!"}</h2>
+    <p class="big-sc">${k.ok}<small>/${Q.list.length}</small></p>
+    <p class="rinci"><span><b>${pct}%</b> correct</span><span><b>${fmt(Q.el)}</b> time</span>${isBest && k.ok ? `<span class="rekor">${ICONS.cap}New best</span>` : prev ? `<span>Best <b>${prev.s}/${prev.n}</b> in <b>${fmt(prev.t)}</b></span>` : ""}</p></header>
+    ${wrong.length || miss.length ? `<div class="lst">${daftar(Q.m.click ? "Not found" : "Wrong", "", wrong)}${daftar("Unanswered", "rapat", miss)}</div>` : `<p class="penuh">Every answer correct. Nothing left to practise here.</p>`}
     <footer><button class="btn" data-act="menu">Menu</button><button class="btn" data-act="close">View ${Q.m.kind === "map" ? "map" : "answers"}</button><button class="btn pri" data-act="again">Play again</button></footer>`);
   }
   let PENDING = null;
@@ -2143,7 +2147,9 @@
     const t = G.tiles[c];
     if (!t) return;
     t.className = "tile " + Q.st[c] + (G.cur === c && !Q.done ? " cur" : "");
-    if (Q.st[c] !== "q") t.querySelector(".nm").textContent = lbl(c);
+    if (Q.st[c] === "q") return;
+    t.querySelector(".nm").textContent = lbl(c);
+    t.setAttribute("aria-label", `${lbl(c)}, ${{ ok: "correct", no: "wrong", miss: "unanswered" }[Q.st[c]]}`);
   }
   function gridPaintAll() {
     for (const c of Q.list) gridPaint(c);
@@ -2318,17 +2324,18 @@
   async function learnCard(c) {
     const e = byC[c],
       card = $("#lCard");
-    const status = e.g === "ter" && e.o ? `<dt>Status</dt><dd>${esc(e.o)}</dd>` : "";
+    // keterangan wilayah adalah statusnya; keterangan negara (6 negara) tampil sebagai catatan
+    const ket = e.o ? `<dt>${e.g === "ter" ? "Status" : "Note"}</dt><dd>${esc(e.o)}</dd>` : "";
     const also = (ALSO[c] || []).filter((x) => byC[x] && inSec(byC[x], Q.m.sec));
     card.innerHTML =
-      `<button class="lx" type="button" aria-label="Close">×</button>` +
+      `<button class="lx" type="button" aria-label="Close">${ICONS.tutup}</button>` +
       `<div class="lflag" id="lFlag">${e.f ? "" : "<span>No flag</span>"}</div>` +
       `<div class="linfo"><h3>${esc(e.n)}</h3>` +
-      `<dl><dt>Capital</dt><dd>${e.cap ? esc(e.cap) : '<span class="lmu">None</span>'}</dd>${status}</dl>` +
+      `<dl><dt>Capital</dt><dd>${e.cap ? esc(e.cap) : '<span class="lmu">None</span>'}</dd><dt>Region</dt><dd>${esc(REGN[e.r])}</dd>${ket}</dl>` +
       (also.length
         ? `<p class="lalso">Also here: ${also.map((x) => `<button type="button" data-c="${x}">${esc(byC[x].n)}</button>`).join(", ")}</p>`
         : "") +
-      (onMapOf(c) ? `<button class="btn lzoom" type="button">Zoom in on the map</button>` : "") +
+      (onMapOf(c) ? `<button class="btn lzoom" type="button">Zoom in on the map</button>` : `<p class="lket">Not drawn on the map.</p>`) +
       `</div>`;
     card.hidden = false;
     if (!e.f) return;

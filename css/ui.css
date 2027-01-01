@@ -90,8 +90,12 @@ p {
 }
 .ans::placeholder {
   color: var(--mute);
+  font-size: var(--t-isi);
   font-weight: 400;
   opacity: 1;
+}
+.ans:placeholder-shown {
+  text-overflow: ellipsis;
 }
 .ans:focus {
   outline: 2px solid var(--ink);
@@ -118,6 +122,11 @@ p {
     text-decoration-thickness: 1px;
     text-underline-offset: 4px;
   }
+}
+
+/* data kuis gagal dimuat: app.js menaruh pesan merah paling atas. Bagian yang tidak bisa dipakai disembunyikan. */
+body:has(> p:first-child) :is(.utama, .bola, #modes, .lanjut) {
+  display: none;
 }
 
 /* ---------- menu ---------- */
@@ -857,7 +866,14 @@ body.learnmode .mleg {
   border: 0;
   border-radius: var(--sudut);
   background: none;
-  color: var(--mute);
+}
+.lcard .lx svg {
+  width: 20px;
+  height: 20px;
+}
+/* hasil pencarian memakai kelas yang sama dengan jawaban benar, tetapi bukan jawaban kuis */
+body.learnmode .fb.ok {
+  color: var(--ink);
 }
 .lflag {
   display: grid;
@@ -873,6 +889,7 @@ body.learnmode .mleg {
   outline: 1px solid var(--line);
 }
 .lcard h3 {
+  overflow-wrap: break-word;
   font-size: var(--t-judul);
   font-weight: 600;
   line-height: 1.15;
@@ -905,8 +922,15 @@ body.learnmode .mleg {
   font-weight: 600;
   text-decoration: underline;
 }
-.lcard .lzoom {
+.lcard .lzoom,
+.lcard .lket {
   margin-top: var(--j4);
+}
+.lcard .lket {
+  padding-top: var(--j3);
+  border-top: 1px solid var(--line);
+  color: var(--mute);
+  font-size: var(--t-kecil);
 }
 @media (max-width: 600px) {
   .lcard {
@@ -935,7 +959,7 @@ body.learnmode .mleg {
   position: sticky;
   top: 53px;
   z-index: 10;
-  padding: var(--j3) var(--j4);
+  padding: var(--j4);
   border-bottom: 1px solid var(--line);
   background: var(--bg);
 }
@@ -944,21 +968,21 @@ body.learnmode .mleg {
   grid-template-columns: 240px minmax(0, 560px);
   justify-content: center;
   align-items: center;
-  gap: var(--j5);
+  gap: var(--j6);
 }
 .big {
   display: grid;
   place-items: center;
-  height: 150px;
+  height: 160px;
 }
 .big img {
   max-width: 100%;
-  max-height: 150px;
+  max-height: 160px;
   outline: 1px solid var(--line);
 }
 .big svg {
-  width: 150px;
-  height: 150px;
+  width: 160px;
+  height: 160px;
 }
 .big svg path,
 .tile svg path {
@@ -970,7 +994,26 @@ body.learnmode .mleg {
   gap: var(--j2);
   max-width: 1280px;
   margin: 0 auto;
-  padding: var(--j4);
+  padding: var(--j4) var(--j4) var(--j7);
+}
+/* memuat dan gagal memuat: pesannya di tengah, baris jawaban belum tampil */
+.grid > p {
+  grid-column: 1 / -1;
+  padding: var(--j7) var(--j4);
+  text-align: center;
+}
+#vGrid:not(:has(.tile)) .stage-in {
+  visibility: hidden;
+}
+/* kuis selesai: tidak ada lagi kotak yang sedang ditanyakan */
+#vGrid:has(.tile):not(:has(.tile.cur)) .stage-in {
+  grid-template-columns: minmax(0, 560px);
+}
+#vGrid:has(.tile):not(:has(.tile.cur)) :is(.big, .isian, .aksi) {
+  display: none;
+}
+#vGrid:has(.tile):not(:has(.tile.cur)) .tanya .prompt {
+  display: block;
 }
 .tile {
   display: grid;
@@ -978,19 +1021,22 @@ body.learnmode .mleg {
   align-content: start;
   gap: var(--j1);
   min-height: 84px;
-  padding: var(--j2) var(--j1) var(--j1);
+  padding: var(--j2) 0 var(--j1);
   border: 1px solid transparent;
   border-radius: var(--sudut);
   background: none;
+  /* supaya kotak yang ditanyakan tidak berhenti di balik soal yang menempel di atas */
+  scroll-margin: 264px 0 var(--j4);
 }
 .tile .th {
+  position: relative;
   display: grid;
   place-items: center;
-  width: 100%;
+  width: 80px;
   height: 48px;
 }
 .tile img {
-  max-width: 80px;
+  max-width: 76px;
   max-height: 48px;
   outline: 1px solid var(--line);
 }
@@ -999,21 +1045,54 @@ body.learnmode .mleg {
   height: 48px;
 }
 .tile .nm {
+  width: 100%;
   min-height: 1.2em;
   font-size: var(--t-kecil);
   line-height: 1.2;
+  letter-spacing: -0.01em;
   text-align: center;
-  overflow-wrap: anywhere;
-}
-.tile.ok {
-  color: var(--ok-teks);
-}
-.tile.no,
-.tile.miss {
-  color: var(--no-teks);
+  overflow-wrap: break-word;
+  hyphens: auto;
 }
 .tile.cur {
   border-color: var(--ink);
+  background: var(--papan);
+}
+/* status di kisi: tanda di sudut gambar, jadi terbaca tanpa warna */
+.tile:is(.ok, .no, .miss) .th::after {
+  position: absolute;
+  top: -6px;
+  right: -2px;
+  display: grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  border: 2px solid var(--bg);
+  border-radius: 50%;
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 1;
+}
+.tile.ok .th::after {
+  content: "✓";
+  background: var(--ok-teks);
+  color: var(--bg);
+}
+.tile.no .th::after {
+  content: "✗";
+  background: var(--no-teks);
+  color: var(--bg);
+}
+.tile.miss .th::after {
+  content: "–";
+  background: var(--miss);
+  color: var(--ink);
+}
+.tile.no .nm {
+  color: var(--no-teks);
+}
+.tile.miss .nm {
+  color: var(--mute);
 }
 
 @media (max-width: 600px) {
@@ -1035,11 +1114,12 @@ body.learnmode .mleg {
     height: 120px;
   }
   .grid {
-    grid-template-columns: repeat(auto-fill, minmax(78px, 1fr));
-    padding: var(--j3);
+    grid-template-columns: repeat(auto-fill, minmax(80px, 1fr));
+    gap: var(--j2) var(--j1);
+    padding: var(--j3) var(--j3) var(--j7);
   }
-  .tile img {
-    max-width: 68px;
+  .tile {
+    scroll-margin-top: 312px;
   }
 }
 
@@ -1057,8 +1137,8 @@ body.learnmode .mleg {
   display: flex;
   flex-direction: column;
   width: 100%;
-  max-width: 520px;
-  max-height: min(86dvh, 760px);
+  max-width: 560px;
+  max-height: min(90dvh, 760px);
   overflow: hidden;
   border-radius: var(--sudut);
   background: var(--papan);
@@ -1071,15 +1151,49 @@ body.learnmode .mleg {
   font-weight: 600;
   line-height: 1.2;
 }
-.dlg .big-sc {
+/* hasil: skor besar, lalu rinciannya dalam satu baris */
+.hasil h2 {
+  color: var(--mute);
+  font-size: var(--t-baris);
+  font-weight: 500;
+}
+.big-sc {
   font-size: var(--t-skor);
   font-weight: 600;
   line-height: 1;
+  letter-spacing: -0.04em;
 }
-.dlg .big-sc small {
-  font-size: var(--t-baris);
-  font-weight: 400;
+.big-sc small {
   color: var(--mute);
+  font-size: 0.4em;
+  font-weight: 400;
+  letter-spacing: 0;
+}
+.rinci {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--j1) var(--j5);
+  margin-top: var(--j2);
+  color: var(--mute);
+}
+.rinci b {
+  color: var(--ink);
+  font-weight: 600;
+}
+.rinci .rekor {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--ink);
+  font-weight: 600;
+}
+.rekor svg {
+  width: 20px;
+  height: 20px;
+}
+.penuh {
+  padding: 0 var(--j5) var(--j5);
 }
 .dlg .lst {
   overflow: auto;
@@ -1092,16 +1206,31 @@ body.learnmode .mleg {
   font-weight: 600;
 }
 .dlg .lst ul {
-  margin: 0 0 var(--j4);
+  margin: 0 0 var(--j5);
   padding: 0;
   list-style: none;
 }
 .dlg .lst li {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 0 var(--j4);
   padding: var(--j2) 0;
   border-bottom: 1px solid var(--line);
 }
+.dlg .lst li b {
+  font-weight: 500;
+}
 .dlg .lst li span {
   color: var(--mute);
+  font-size: var(--t-kecil);
+}
+/* yang belum dijawab bisa ratusan, jadi dua kolom */
+.dlg .lst .rapat {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
+  gap: 0 var(--j5);
 }
 .dlg footer {
   display: flex;
@@ -1110,6 +1239,15 @@ body.learnmode .mleg {
   gap: var(--j2);
   padding: var(--j4) var(--j5);
   border-top: 1px solid var(--line);
+}
+@media (max-width: 600px) {
+  .dlg footer .btn {
+    flex: 1;
+  }
+  /* tiga tombol: yang utama satu baris penuh, paling dekat ibu jari */
+  .dlg footer .btn:nth-child(3) {
+    flex-basis: 100%;
+  }
 }
 .sycode {
   width: 100%;

@@ -17,8 +17,8 @@ AKAR = pathlib.Path(__file__).resolve().parent.parent
 t = TTFont(sys.argv[1])
 t = instancer.instantiateVariableFont(t, {"wdth": 100, "wght": (400, 400, 700)})
 
-perlu = set(range(0x20, 0x7F)) | set(range(0xA0, 0x100))
-perlu |= {ord(c) for c in "ăćčđęğıłńőœřşšțșžǫʻ–—‘’“”…•·×−←→↑↓✓✗"}
+perlu = set(range(0x20, 0x7F)) | set(range(0xC0, 0x100)) - {0xF7} | {0xA0}
+perlu |= {ord(c) for c in "ăćčđęğıłńőœřşšțșžǫʻ–—‘’“”…·×−✓✗"}
 perlu |= {0x300, 0x301, 0x302, 0x303, 0x304, 0x306, 0x308, 0x30A, 0x30C, 0x323, 0x326, 0x327, 0x328}
 for e in json.load(open(AKAR / "data/entities.json", encoding="utf8")):
     for k in ("n", "e", "cap", "o"):
@@ -57,7 +57,7 @@ b.seek(0)
 t = TTFont(b)
 
 o = subset.Options()
-o.layout_features = ["kern", "liga", "tnum", "mark", "mkmk", "ccmp", "locl", "calt", "case"]
+o.layout_features = ["kern", "tnum", "mark", "mkmk", "ccmp"]
 o.name_IDs = [0, 1, 2, 3, 4, 5, 6, 13, 14]
 o.hinting = False
 o.notdef_outline = True

@@ -50,3 +50,49 @@ for (const [k, n] of [["a-learn", 197], ["b-learn", 252]])
     await buka(page, k);
     await expect(page.locator("#lList option:not([label])")).toHaveCount(n);
   });
+
+/* ---------- bagian 4: setiap entitas lengkap di kartu Learn ---------- */
+const REGION = { af: "Africa", na: "North & Central America", sa: "South America", as: "Asia", eu: "Europe", oc: "Oceania", an: "Antarctica" };
+for (const sec of ["A", "B"])
+  test(`Learn ${sec}: semua entitas tampil dengan bendera, ibu kota, benua, dan keterangannya @baru`, async ({ page }) => {
+    await buka(page, sec === "A" ? "a-learn" : "b-learn");
+    const pool = E.filter((e) => bagianA(e) === (sec === "A"));
+    await expect.poll(() => page.evaluate(() => performance.getEntriesByName(new URL("data/flags.json", location.href).href).length)).toBeGreaterThan(0);
+    const kartu = await page.evaluate(async (nama) => {
+      const inp = document.querySelector("#mIn"),
+        form = document.querySelector("#mForm"),
+        kotak = document.querySelector("#lCard"),
+        hasil = [];
+      for (const n of nama) {
+        inp.value = n;
+        form.requestSubmit();
+        for (let i = 0; i < 200 && !document.querySelector("#lFlag")?.firstElementChild; i++) await new Promise((r) => setTimeout(r, 5));
+        const dd = {};
+        for (const dt of kotak.querySelectorAll("dt")) dd[dt.textContent] = dt.nextElementSibling.textContent;
+        hasil.push({
+          n: kotak.querySelector("h3").textContent,
+          dd,
+          gambar: !!kotak.querySelector("#lFlag img"),
+          tulisan: kotak.querySelector("#lFlag").textContent,
+          digambar: !kotak.textContent.includes("Not drawn on the map."),
+          sorot: document.querySelectorAll('#mapSvg .sel:not([style*="display:none"]):not([style*="display: none"])').length > 0,
+          juga: [...kotak.querySelectorAll(".lalso button")].map((b) => b.textContent),
+        });
+      }
+      return hasil;
+    }, pool.map((e) => e.n));
+    const punya = new Set(FLAGS.map((f) => f[0]));
+    for (const [i, e] of pool.entries()) {
+      const dd = { Capital: e.cap || "None", Region: REGION[e.r] };
+      if (e.o) dd[sec === "A" ? "Note" : "Status"] = e.o;
+      const diPeta = !!(e.m || e.hl);
+      expect(kartu[i], e.c).toMatchObject({ n: e.n, dd, gambar: punya.has(e.c), tulisan: punya.has(e.c) ? "" : "No flag", digambar: diPeta, sorot: diPeta });
+      expect(Object.keys(kartu[i].dd).sort(), e.c).toEqual(Object.keys(dd).sort());
+    }
+    // wilayah yang menumpang di bentuk tempat lain disebut di kartu tempat itu
+    for (const e of pool)
+      for (const h of e.hl || [])
+        if (h[0] !== "#" && pool.some((x) => x.c === h)) expect(kartu[pool.findIndex((x) => x.c === h)].juga, h).toContain(e.n);
+    // alias berisi nama Indonesia, jadi tidak boleh tampil
+    console.log(`Learn ${sec}: ${kartu.length} kartu, ${kartu.filter((k) => k.gambar).length} bendera, ${kartu.filter((k) => k.dd.Capital === "None").length} tanpa ibu kota, ${kartu.filter((k) => k.dd.Note).length} catatan, ${kartu.filter((k) => !k.digambar).length} tidak digambar`);
+  });

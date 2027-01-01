@@ -1,6 +1,6 @@
 import { test, expect } from "@playwright/test";
 import { createRequire } from "node:module";
-import { buka, pantauGalat } from "./bantu.mjs";
+import { buka, byC, pantauGalat } from "./bantu.mjs";
 
 const AXE = createRequire(import.meta.url).resolve("axe-core/axe.min.js");
 const LAYAR = ["", "a-map", "a-click", "a-flags", "a-shapes", "a-learn", "b-map"];
@@ -187,4 +187,37 @@ test("10. tidak ada galat di konsol di semua layar @baru", async ({ page }) => {
     await page.waitForTimeout(400);
   }
   expect(galat).toEqual([]);
+});
+
+/* ---------- keadaan lain ---------- */
+test("offline: menu memberi tahu apa yang masih bisa dimainkan @baru", async ({ page, context }) => {
+  await buka(page);
+  await expect(page.locator("#luring")).toBeHidden();
+  await context.setOffline(true);
+  await expect(page.locator("#luring")).toBeVisible();
+  await context.setOffline(false);
+  await expect(page.locator("#luring")).toBeHidden();
+});
+
+test("status benar, salah, dan terlewat berbeda tanpa melihat warna @baru", async ({ page }) => {
+  await buka(page, "a-flags@sa");
+  const isi = (k) => page.locator(`.tile.${k} .th`).first().evaluate((e) => getComputedStyle(e, "::after").content);
+  const c = await page.locator(".tile.cur").getAttribute("data-c");
+  await page.locator("#gIn").fill(byC[c].n);
+  await page.keyboard.press("Enter");
+  await page.locator("#gIn").fill("zzzz");
+  await page.keyboard.press("Enter");
+  await page.locator("#giveBtn").click();
+  await page.locator('[data-act="give"]').click();
+  const tanda = [await isi("ok"), await isi("no"), await isi("miss")];
+  expect(new Set(tanda).size).toBe(3);
+  expect(tanda).not.toContain("none");
+  await expect(page.locator(`.tile[data-c="${c}"]`)).toHaveAttribute("aria-label", `${byC[c].n}, correct`);
+  await page.goto("about:blank");
+  await buka(page, "a-type");
+  const garis = await page.evaluate(() => {
+    const p = document.querySelector("#mapSvg path");
+    return ["ok", "no", "miss"].map((k) => (p.setAttribute("class", k), getComputedStyle(p).strokeDasharray));
+  });
+  expect(new Set(garis).size).toBe(3);
 });

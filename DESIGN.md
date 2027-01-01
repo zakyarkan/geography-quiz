@@ -2,7 +2,7 @@
 
 Bahasa visual World Geography Quiz. Pemilik dokumen ini: wilayah Taste (bentuk). Gerak ditambahkan oleh wilayah Emil di bagian akhir pada Tahap 3.
 
-**Status: Tahap 1, menunggu persetujuan.** Setelah disetujui, token dibekukan.
+**Status: disetujui, warna peta netral.** Token dibekukan. Perubahan bentuk setelah ini hanya untuk memperbaiki temuan pemeriksaan.
 
 ## Gagasan
 
@@ -36,16 +36,16 @@ Semua kode warna ada di `css/token.css`, ditulis `light-dark(terang, gelap)`. Be
 
 ### Status tidak lewat warna saja
 
-| Status | Bidang | Pembeda selain warna |
+| Status | Di peta | Di kisi |
 |---|---|---|
-| Benar | Hijau penuh | Garis batas kertas |
-| Salah | Merah penuh | Garis tepi putus-putus gelap |
-| Tidak terjawab | Merah pucat | Garis titik-titik |
-| Dipilih | Biru | Garis tepi putih tebal |
+| Benar | Hijau, garis batas kertas | Tanda ✓ di sudut gambar |
+| Salah | Merah, garis tepi putus-putus gelap | Tanda ✗, nama merah |
+| Tidak terjawab | Merah pucat, garis titik-titik | Tanda –, nama abu |
+| Dipilih | Biru, garis tepi putih tebal | Kotak bergaris tinta |
 
 ## Huruf
 
-Satu keluarga: **Archivo** (grotesk, OFL), disimpan sebagai `fonts/archivo.woff2` (33 KB, berat 400–700). Dipilih karena angkanya tabular dengan titik dua yang rapat, dan aksen gandanya tepat: `Tłı̨chǫ`, `Behchokǫ̀`, `Chișinău`, `São Tomé`. Radio Canada dan Overpass gugur karena aksen `ǫ̀` meleset.
+Satu keluarga: **Archivo** (grotesk, OFL), disimpan sebagai `fonts/archivo.woff2` (27 KB, berat 400–700). Dipilih karena angkanya tabular dengan titik dua yang rapat, dan aksen gandanya tepat: `Tłı̨chǫ`, `Behchokǫ̀`, `Chișinău`, `São Tomé`. Radio Canada dan Overpass gugur karena aksen `ǫ̀` meleset.
 
 | Token | Ukuran | Dipakai untuk |
 |---|---|---|
@@ -72,6 +72,14 @@ Satu keluarga: **Archivo** (grotesk, OFL), disimpan sebagai `fonts/archivo.woff2
 **Baris mode.** Ikon garis, nama, satu kalimat cara main yang berubah jadi skor terbaik setelah pernah dimainkan, jumlah soal, dan Resume.
 
 **Kuis peta.** Peta memenuhi layar. Tiga pulau: kembali dan judul di kiri atas; skor, waktu, dan menyerah di kanan atas; baris jawaban di bawah. Umpan balik menggantikan kalimat petunjuk di baris yang sama. Cancel dan Random jadi tombol polos di sebelahnya, jadi kotak jawaban memakai hampir seluruh lebar.
+
+**Kuis kisi.** Soal besar dan baris jawaban menempel di atas, kisinya bergulir di bawahnya. Setelah selesai, soal dan kotak jawaban hilang dan yang tersisa hanya kisi berisi jawabannya.
+
+**Learn.** PC: kartu 340 px di kiri peta. HP: lembar di bawah, di atas kotak pencarian, paling tinggi 60% peta. Urutannya bendera, nama, Capital, Region, lalu Status (wilayah) atau Note (negara).
+
+**Hasil.** Skor besar, lalu satu baris persen, waktu, dan "New best" atau skor terbaik sebelumnya. Yang salah ditulis bersama jawaban yang diketik. Yang belum dijawab dua sampai tiga kolom, karena bisa ratusan.
+
+**Keadaan lain.** Memuat dan gagal memuat: satu kalimat di tengah, kontrol yang belum bisa dipakai disembunyikan. Offline: satu kalimat di bawah tombol utama tentang apa yang masih bisa dimainkan. Statistik kosong: satu kalimat, tanpa gambar.
 
 **Globe.** Satu-satunya adegan 3D. Warnanya penguasaan pemain dari `kgd:stats`: tepat ≥50% hijau, di bawahnya merah, belum pernah dimainkan tinta.
 
