@@ -33,6 +33,7 @@ Penilaian memakai sepuluh prinsip Nielsen, 0 sampai 4. Ini penilaian saya sendir
 | P1 | Globe bisa macet: dilepas di luar globe, ia terus berputar tanpa ditekan | Seretan diakhiri di mana pun jarinya diangkat, juga saat jendela ditinggalkan | `06-gerak` |
 | P2 | HP dengan jaringan lambat: bagian bawah menu muncul di bawah globe, lalu terdorong turun saat daftar kuis datang (CLS 0,20–0,50) | Ditampilkan setelah daftarnya ada (CLS paling tinggi 0,02) | `07-tahan` |
 | P2 | Huruf dimuat lebih dulu dan berebut jaringan dengan CSS, jadi menu tampil 0,25 detik lebih lambat | Huruf dimuat setelah CSS | |
+| P1 | Pemain yang memuat ulang tepat setelah situs diperbarui mendapat halaman baru dengan `app.js` lama | Alamat `app.js` diberi nomor versi | `04-offline` |
 | P2 | Mode kontras tinggi Windows: globe jadi lingkaran hitam, titik keterangan hilang | Warna status dan peta tidak diganti warna sistem | `07-tahan` |
 | P2 | HP: kotak jawaban dan Give up tampak bisa dipakai saat peta masih dimuat atau gagal | Disembunyikan sampai petanya ada | `07-tahan` |
 | P2 | Browser tanpa `light-dark()` (Chrome sebelum 123) akan kehilangan semua warna | Cadangan mode terang | `07-tahan`, `batas.mjs` |
@@ -55,7 +56,7 @@ Diukur di mesin tes tanpa kartu grafis, jadi yang berarti adalah perbandingannya
 | Enter sampai peta tergambar penuh, PC (median) | 593 ms | 419 ms |
 | Menu pertama terlihat, 4G dan CPU diperlambat 4× | 520 ms* | 376 ms |
 | Pergeseran tata letak menu di HP (CLS) | 0,14–0,20 | 0,00–0,02 |
-| Berkas awal menu | 448.138 B | 445.494 B |
+| Berkas awal menu | 448.138 B | 445.569 B |
 | Memori setelah 40 kali bolak-balik menu dan kuis | tidak diukur | 5,2 MB, berhenti bertambah setelah putaran ke-10 |
 
 \* Di mesin tes, huruf versi lama (Google Fonts) diblokir. Di HP sungguhan versi lama masih harus menunggunya.
