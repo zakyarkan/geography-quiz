@@ -128,6 +128,20 @@ p {
 body:has(> p:first-child) :is(.utama, .bola, #modes, .lanjut) {
   display: none;
 }
+body > p:first-child {
+  background: var(--no-teks) !important; /* merah bawaan pesannya kurang kontras untuk teks */
+  color: var(--papan) !important;
+}
+
+/* hanya untuk pembaca layar */
+.samar {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
 
 /* ---------- menu ---------- */
 #menu {
@@ -194,7 +208,12 @@ h1 {
 #bannerCv {
   border-radius: 50%;
 }
+/* sebelum daftar kuis terisi, bagian di bawahnya belum ditampilkan, supaya tidak muncul lalu terdorong turun */
+.buka:has(#cardsA:empty) ~ * {
+  visibility: hidden;
+}
 #globeKet {
+  min-height: 21px; /* satu baris, sebelum kalimatnya ada */
   display: flex;
   flex-wrap: wrap;
   justify-content: center;
@@ -256,6 +275,7 @@ h1 {
 .sub {
   color: var(--mute);
   font-size: var(--t-kecil);
+  text-wrap: pretty; /* tidak menyisakan satu kata di baris terakhir */
 }
 #modes .sub {
   padding: var(--j3) 0 var(--j1);
@@ -410,6 +430,10 @@ h1 {
 }
 .sydot.bad {
   background: var(--no);
+}
+/* dua tombol kode di baris pertama, dua tombol berkas di baris kedua */
+#sySec .stbar {
+  max-width: 400px;
 }
 #syUp {
   position: relative;
@@ -721,6 +745,12 @@ body.mapmode #vMap {
   text-align: center;
 }
 
+/* selama peta belum ada, tidak ada yang bisa dijawab. Tempatnya tetap, supaya layar tidak bergeser. */
+#board:has(> #mLoad:not([hidden])) + .bar form,
+.top:has(~ #vMap:not([hidden]) > #board > #mLoad:not([hidden])) .kanan {
+  visibility: hidden;
+}
+
 /* baris jawaban: dipakai di peta dan di kisi */
 .bar {
   padding: var(--j1) var(--j3) var(--j3);
@@ -738,6 +768,7 @@ body.mapmode #vMap {
 }
 .tanya {
   flex: 1;
+  padding: var(--j1) 0; /* kalimat panjang tidak menempel ke kotak jawaban */
   line-height: 1.3;
 }
 .aksi {
@@ -935,13 +966,9 @@ body.learnmode .fb.ok {
   color: var(--mute);
   font-size: var(--t-kecil);
 }
-@media (max-width: 600px) {
+/* layar sempit atau pendek: bendera di samping tulisan, supaya namanya langsung terlihat */
+@media (max-width: 600px), (max-height: 500px) {
   .lcard {
-    inset: auto 0 0;
-    width: auto;
-    max-height: 60%;
-    border-width: 1px 0 0;
-    border-radius: 0;
     display: grid;
     grid-template-columns: 96px minmax(0, 1fr);
     gap: 0 var(--j4);
@@ -954,6 +981,22 @@ body.learnmode .fb.ok {
   }
   .lflag img {
     max-height: 72px;
+  }
+}
+@media (max-height: 500px) {
+  .lcard {
+    top: 72px;
+    width: 380px;
+    max-height: calc(100% - 80px);
+  }
+}
+@media (max-width: 600px) {
+  .lcard {
+    inset: auto 0 0;
+    width: auto;
+    max-height: 60%;
+    border-width: 1px 0 0;
+    border-radius: 0;
   }
 }
 
@@ -1277,4 +1320,27 @@ body.learnmode .fb.ok {
 }
 .symsg.bad {
   color: var(--no-teks);
+}
+
+/* ---------- mode kontras tinggi Windows ----------
+   Warna status dan peta adalah informasi, jadi tidak ikut diganti warna sistem. */
+@media (forced-colors: active) {
+  #cprobe,
+  #board,
+  #globeKet i,
+  .leg i,
+  .sydot {
+    forced-color-adjust: none;
+  }
+  #board > :not(svg, .leg) {
+    forced-color-adjust: auto;
+  }
+  .tile.cur {
+    outline: 4px solid Highlight;
+  }
+  .tabs [aria-selected="true"],
+  .chip[aria-pressed="true"] {
+    text-decoration: underline;
+    text-decoration-thickness: 3px;
+  }
 }

@@ -224,6 +224,7 @@ function gerakkan({ wadah, bola, gambar, cat, sinyal }) {
   });
   dengar(wadah, "pointermove", (e) => {
     if (!jari || e.pointerId !== jari.id) return;
+    if (!e.buttons) return lepas(e); // tombolnya sudah dilepas di luar jendela
     if (!geser) {
       if (Math.hypot(e.clientX - jari.x0, e.clientY - jari.y0) < 6) return;
       geser = true;
@@ -244,7 +245,7 @@ function gerakkan({ wadah, bola, gambar, cat, sinyal }) {
     let { vb, vl, t } = jari;
     jari = null;
     // jari yang sempat berhenti sebelum diangkat tidak melempar globe
-    if (!geser || e.type === "pointercancel" || e.timeStamp - t > 60 || tenang.matches) return;
+    if (!geser || e.type !== "pointerup" || e.timeStamp - t > 60 || tenang.matches) return;
     jalan((_, dt) => {
       taruh(arah.bujur + vb * dt, arah.lintang + vl * dt);
       const r = Math.exp(-dt / GERAK.redam);
@@ -253,8 +254,12 @@ function gerakkan({ wadah, bola, gambar, cat, sinyal }) {
       return Math.hypot(vb, vl) > 0.004;
     });
   };
-  dengar(wadah, "pointerup", lepas);
-  dengar(wadah, "pointercancel", lepas);
+  // di document, karena sebelum 6 px pertama jarinya bisa diangkat di luar globe
+  dengar(document, "pointerup", lepas);
+  dengar(document, "pointercancel", lepas);
+  // di layar sentuh, kanvas melepas tangkapannya saat wadah mengambil alih. Itu bukan akhir seretan.
+  dengar(wadah, "lostpointercapture", (e) => e.target === wadah && lepas(e));
+  dengar(window, "blur", () => (jari = null));
   dengar(wadah, "keydown", (e) => {
     const d = { ArrowLeft: -1, ArrowRight: 1 }[e.key];
     if (!d) return;

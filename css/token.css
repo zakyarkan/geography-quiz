@@ -53,6 +53,36 @@
   --ok-teks: light-dark(#1b7434, #6fd488);
   --no-teks: light-dark(#b32c20, #ff9286);
 }
+/* Browser lama tanpa light-dark() (Chrome sebelum 123, misalnya di Windows 7): mode terang saja.
+   Salinan nilai pertama dari daftar di atas. tes/batas.mjs memeriksa keduanya tetap sama. */
+@supports not (color: light-dark(red, red)) {
+  :root {
+    color-scheme: light;
+    --bg: #f6f6f4;
+    --papan: #ffffff;
+    --ink: #1b1e21;
+    --mute: #5b6167;
+    --line: #d9dcdc;
+    --line-kuat: #868c92;
+    --tirai: rgb(27 30 33 / 0.45);
+    --sea: #e1e5e9;
+    --q: #fcfcfb;
+    --q-tepi: #4a5157;
+    --bord: #8e959b;
+    --lain: #c6ccd1;
+    --darat: #2b2f33;
+    --jala: #cdd3d8;
+    --ok: #3fae57;
+    --ok-tepi: #ffffff;
+    --no: #e1473a;
+    --no-tepi: #6d120b;
+    --miss: #f2c4be;
+    --sel: #1f66f0;
+    --sel-tepi: #ffffff;
+    --ok-teks: #1b7434;
+    --no-teks: #b32c20;
+  }
+}
 /* paksa satu mode: <html data-theme="light"> atau "dark" */
 :root[data-theme="light"] {
   color-scheme: light;

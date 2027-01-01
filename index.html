@@ -5,7 +5,6 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, interactive-widget=resizes-content">
 <title>World Geography Quiz</title>
 <meta name="description" content="Name 197 countries and 252 territories from memory: on the map, by flag, by capital and by shape.">
-<link rel="preload" href="fonts/archivo.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="css/token.css">
 <link rel="stylesheet" href="css/ui.css">
 <link rel="stylesheet" href="css/gerak.css">
@@ -37,7 +36,8 @@
       <p id="globeKet"></p>
     </div>
 
-    <section class="modes" id="modes" aria-label="Quizzes">
+    <section class="modes" id="modes" aria-labelledby="modesJudul">
+      <h2 class="samar" id="modesJudul">Quizzes</h2>
       <div class="tabs" role="tablist" aria-label="Choose a section">
         <button type="button" role="tab" id="tabA" data-tab="A" aria-controls="secA">Countries</button>
         <button type="button" role="tab" id="tabB" data-tab="B" aria-controls="secB">Territories</button>
@@ -157,7 +157,7 @@
   <div class="grid" id="gGrid"><p class="fb info">Loading…</p></div>
 </section>
 
-<div class="modal" id="modal" hidden><div class="dlg" role="dialog" aria-modal="true" aria-label="Message" id="dlg"></div></div>
+<section class="modal" id="modal" hidden><div class="dlg" role="dialog" aria-modal="true" aria-label="Message" id="dlg"></div></section>
 <div class="tip" id="tip" hidden></div>
 
 <script src="app.js"></script>

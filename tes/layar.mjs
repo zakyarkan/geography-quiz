@@ -109,6 +109,7 @@ async function satu([l, x, u, t]) {
     await p.locator("#mLoad").waitFor({ state: "hidden" });
     await x.lalu(p);
   }
+  await p.waitForTimeout(600); // gerak modal dan kamera selesai dulu
   await p.screenshot({ path: resolve(KE, `${l}-${u}-${t}.png`), fullPage: !!x.penuh });
   await ctx.close();
 }

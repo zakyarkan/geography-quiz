@@ -3,7 +3,8 @@
    1. ada transition, animation, atau @keyframes di luar css/gerak.css
    2. css/gerak.css mengatur warna, latar, huruf, atau jarak
    3. ada kode warna di luar css/token.css
-   4. warna di manifest dan <meta name="theme-color"> berbeda dari token */
+   4. warna di manifest dan <meta name="theme-color"> berbeda dari token
+   5. warna cadangan untuk browser lama berbeda dari token */
 import { existsSync, readFileSync, readdirSync } from "node:fs";
 import { resolve } from "node:path";
 
@@ -58,6 +59,15 @@ if (css.includes("css/token.css")) {
       if (isi !== mau) salah.push(`index.html: theme-color ${isi} tidak sama dengan --bg ${mau}`);
     }
   }
+}
+
+// 5. cadangan untuk browser tanpa light-dark() sama dengan nilai terangnya
+if (css.includes("css/token.css")) {
+  const t = tanpaKomentar(baca("css/token.css"), "css"),
+    utama = Object.fromEntries([...t.matchAll(/(--[\w-]+):\s*light-dark\(\s*((?:[^(),]|\([^)]*\))+?)\s*,/g)].map((m) => [m[1], m[2]])),
+    blok = /@supports not \(color: light-dark[\s\S]*?\{([\s\S]*?)\n\}/.exec(t)?.[1] || "",
+    cadangan = Object.fromEntries([...blok.matchAll(/(--[\w-]+):\s*([^;]+);/g)].map((m) => [m[1], m[2]]));
+  for (const k of new Set([...Object.keys(utama), ...Object.keys(cadangan)])) if (utama[k] !== cadangan[k]) salah.push(`css/token.css: cadangan ${k} ${cadangan[k]} tidak sama dengan nilai terang ${utama[k]}`);
 }
 
 if (salah.length) {

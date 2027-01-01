@@ -449,7 +449,7 @@
       nOk = mas.filter((x) => x === "ok").length,
       nA = E.filter((e) => inSec(e, "A")).length;
     $("#globeKet").innerHTML = mas.length
-      ? `<span><i class="ok"></i><strong>${nOk}</strong> known</span><span><i class="no"></i><strong>${mas.length - nOk}</strong> to practise</span><span><i></i><strong>${nA - mas.length}</strong> not played</span>`
+      ? `<span><i class="ok"></i><strong>${nOk}</strong> known</span><span><i class="no"></i><strong>${mas.length - nOk}</strong> to practice</span><span><i></i><strong>${nA - mas.length}</strong> not played</span>`
       : "Countries you get right turn green here.";
     requestAnimationFrame(drawBanner);
   }
@@ -554,6 +554,7 @@
     for (const k in STATS)
       if (k.startsWith("a-"))
         for (const c in STATS[k]) {
+          if (!Array.isArray(STATS[k][c])) continue; // satu catatan rusak tidak boleh mengosongkan menu
           const r = (sum[c] = sum[c] || [0, 0]);
           r[0] += STATS[k][c][0];
           r[1] += STATS[k][c][1];
@@ -571,7 +572,7 @@
       $("#chips" + sec).innerHTML = regs
         .map(
           ([r, t]) =>
-            `<button type="button" class="chip" data-sec="${sec}" data-r="${r}" aria-label="${esc(t)}" aria-pressed="${r === reg}">${esc(REGP[r] || t)}</button>`,
+            `<button type="button" class="chip" data-sec="${sec}" data-r="${r}"${REGP[r] ? ` title="${esc(t)}"` : ""} aria-pressed="${r === reg}">${esc(REGP[r] || t)}</button>`,
         )
         .join("");
       const keys = Object.keys(MODES).filter((k) => MODES[k].sec === sec && !MODES[k].learn);
@@ -1323,7 +1324,7 @@
     modal(`<header class="hasil"><h2>${gaveUp ? "Gave up" : "Finished!"}</h2>
     <p class="big-sc">${k.ok}<small>/${Q.list.length}</small></p>
     <p class="rinci"><span><b>${pct}%</b> correct</span><span><b>${fmt(Q.el)}</b> time</span>${isBest && k.ok ? `<span class="rekor">${ICONS.cap}New best</span>` : prev ? `<span>Best <b>${prev.s}/${prev.n}</b> in <b>${fmt(prev.t)}</b></span>` : ""}</p></header>
-    ${wrong.length || miss.length ? `<div class="lst">${daftar(Q.m.click ? "Not found" : "Wrong", "", wrong)}${daftar("Unanswered", "rapat", miss)}</div>` : `<p class="penuh">Every answer correct. Nothing left to practise here.</p>`}
+    ${wrong.length || miss.length ? `<div class="lst">${daftar(Q.m.click ? "Not found" : "Wrong", "", wrong)}${daftar("Unanswered", "rapat", miss)}</div>` : `<p class="penuh">Every answer correct. Nothing left to practice here.</p>`}
     <footer><button class="btn" data-act="menu">Menu</button><button class="btn" data-act="close">View ${Q.m.kind === "map" ? "map" : "answers"}</button><button class="btn pri" data-act="again">Play again</button></footer>`);
   }
   let PENDING = null;
@@ -1900,8 +1901,8 @@
     if (Q.m.learn) {
       $("#mPrompt").textContent =
         Q.m.sec === "A"
-          ? "Click a country on the map to see its flag and capital, or search for it below."
-          : "Click a territory (or its circle) on the map to see its info, or search for it below.";
+          ? "Select a country on the map to see its flag and capital, or search for it below."
+          : "Select a territory (or its circle) on the map to see its info, or search for it below.";
       return;
     }
     if (Q.m.free) {
@@ -1921,10 +1922,10 @@
     }
     $("#mPrompt").textContent =
       Q.m.ask === "cap"
-        ? "Click a place on the map, then type its capital."
+        ? "Select a place on the map, then type its capital."
         : Q.m.sec === "A"
-          ? "Click a country on the map, then type its name."
-          : "Click a territory (or its circle) on the map, then type its name.";
+          ? "Select a country on the map, then type its name."
+          : "Select a territory (or its circle) on the map, then type its name.";
   }
   // standard mode: select then type
   $("#mForm").addEventListener("submit", (e) => {

@@ -150,6 +150,47 @@ test("globe: diseret berputar, diketuk membuka Learn, diam berarti tidak menggam
   await expect(page).toHaveURL(/#a-learn$/);
 });
 
+test("globe: seret yang terputus tidak membuatnya macet @baru", async ({ page }) => {
+  await buka(page);
+  await page.locator(KANVAS).waitFor({ timeout: 20_000 });
+  await page.waitForTimeout(2200);
+  const k = await page.locator("#globe").boundingBox(),
+    y = k.y + k.height / 2,
+    tepi = k.x + 2,
+    tengah = k.x + k.width / 2;
+  const diam = async (apa) => {
+    await page.waitForTimeout(300);
+    const a = await isiGlobe(page);
+    await page.mouse.move(tengah + 40, y);
+    await page.mouse.move(tengah - 60, y);
+    await page.waitForTimeout(300);
+    expect((await isiGlobe(page)).ciri, apa + ": tidak berputar tanpa ditekan").toBe(a.ciri);
+  };
+  // dilepas di luar globe sebelum sempat dianggap menyeret
+  await page.mouse.move(tepi, y);
+  await page.mouse.down();
+  await page.mouse.move(tepi - 4, y);
+  await page.mouse.up();
+  await diam("dilepas di luar");
+  // jendela kehilangan fokus di tengah seretan
+  await page.mouse.move(tengah, y);
+  await page.mouse.down();
+  await page.mouse.move(tengah - 30, y);
+  await page.evaluate(() => dispatchEvent(new Event("blur")));
+  await diam("jendela ditinggalkan");
+  await page.mouse.up();
+  // sesudahnya tetap bisa diseret, dan jari kedua diabaikan
+  const a = await isiGlobe(page);
+  await page.mouse.move(tengah, y);
+  await page.mouse.down();
+  await page.evaluate(() => document.querySelector("#globe").dispatchEvent(new PointerEvent("pointerdown", { pointerId: 99, clientX: 0, clientY: 0, buttons: 1, bubbles: true })));
+  for (let i = 1; i <= 5; i++) await page.mouse.move(tengah - 20 * i, y);
+  await page.mouse.up();
+  await page.waitForTimeout(1200);
+  expect((await isiGlobe(page)).ciri, "masih bisa diseret").not.toBe(a.ciri);
+  expect(new URL(page.url()).hash).toBe("");
+});
+
 test("globe di HP: gulir halaman tidak tertahan, geser mendatar memutar @baru", async ({ browser, baseURL }) => {
   const ctx = await browser.newContext({ baseURL, viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true, serviceWorkers: "block" }),
     page = await ctx.newPage();
@@ -197,7 +238,12 @@ test("momen: selesai kuis, globe ke benuanya dan negaranya jadi hijau dalam 1,5 
   await page.waitForTimeout(3000);
   const g = await page.evaluate(() => GAMBAR);
   expect(g.length).toBeGreaterThan(5);
-  expect(g.at(-1) - g[0], "lama seluruhnya").toBeLessThan(1700); // 1.400 ms + gambar pertama yang lambat di mesin tes
+  // geraknya berakhir di bingkai pertama setelah 1.400 ms, jadi mesin yang lambat boleh terlambat selama bingkainya
+  const bingkai = Math.max(...g.slice(1).map((t, i) => t - g[i]));
+  expect(g.at(-1) - g[0], "lama seluruhnya").toBeLessThan(1500 + 2 * bingkai);
+  const gerak = readFileSync(resolve(AKAR, "globe.js"), "utf8"),
+    ms = (k) => +new RegExp(`\\b${k}: (\\d+)`).exec(gerak)[1];
+  expect(ms("keBenua") + ms("hijau")).toBeLessThanOrEqual(1500);
   const { hijau } = await isiGlobe(page);
   expect(hijau, "Amerika Selatan di tengah dan hijau").toBeGreaterThan(HIJAU_SA);
 });
