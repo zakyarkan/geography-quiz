@@ -1,0 +1,188 @@
+import { test, expect } from "@playwright/test";
+import { createRequire } from "node:module";
+import { buka, pantauGalat } from "./bantu.mjs";
+
+const AXE = createRequire(import.meta.url).resolve("axe-core/axe.min.js");
+const LAYAR = ["", "a-map", "a-click", "a-flags", "a-shapes", "a-learn", "b-map"];
+
+/* ---------- 7. globe ---------- */
+const PROGRES = { "a-map": { FR: [1, 4], ID: [0, 5], KI: [6, 7] } };
+
+test("7. globe tampil di menu dan berisi kanvas WebGL @baru", async ({ page }) => {
+  const galat = pantauGalat(page);
+  await page.addInitScript((s) => localStorage.setItem("kgd:stats", JSON.stringify(s)), PROGRES);
+  await buka(page);
+  await expect(page.locator("#globe canvas")).toBeVisible({ timeout: 20_000 });
+  await expect(page.locator("#bannerCv")).toBeHidden();
+  expect(galat).toEqual([]);
+});
+
+test("7. Three.js tidak dimuat saat membuka kuis langsung @baru", async ({ page }) => {
+  const minta = [];
+  page.on("request", (r) => minta.push(new URL(r.url()).pathname));
+  await buka(page, "a-map");
+  await page.waitForTimeout(1500);
+  expect(minta.filter((u) => /globe\.js|vendor\//.test(u))).toEqual([]);
+});
+
+test("7. tanpa WebGL, gambar peta cadangan muncul @baru", async ({ page }) => {
+  await page.addInitScript(() => {
+    const asli = HTMLCanvasElement.prototype.getContext;
+    HTMLCanvasElement.prototype.getContext = function (j, ...a) {
+      return /webgl/.test(j) ? null : asli.call(this, j, ...a);
+    };
+  });
+  await buka(page);
+  await page.waitForTimeout(1500);
+  await expect(page.locator("#bannerCv")).toBeVisible();
+  const ada = await page.evaluate(() => {
+    const c = document.querySelector("#bannerCv"),
+      d = c.getContext("2d").getImageData(0, 0, c.width, c.height).data;
+    let n = 0;
+    for (let i = 3; i < d.length; i += 400) if (d[i]) n++;
+    return n;
+  });
+  expect(ada).toBeGreaterThan(50);
+});
+
+test("7. globe dibuang saat masuk kuis dan muncul lagi di menu @baru", async ({ page }) => {
+  await buka(page);
+  await expect(page.locator("#globe canvas")).toBeVisible({ timeout: 20_000 });
+  await page.locator('a[href^="#a-type@"]').first().click();
+  await expect(page.locator("#globe canvas")).toHaveCount(0);
+  await page.locator("#backBtn").click();
+  await expect(page.locator("#globe canvas")).toBeVisible({ timeout: 20_000 });
+});
+
+/* ---------- 8. ukuran layar ---------- */
+for (const w of [360, 390, 768, 1440])
+  test(`8. tidak ada geser horizontal di ${w} px @baru`, async ({ page }) => {
+    await page.setViewportSize({ width: w, height: w < 700 ? 780 : 900 });
+    for (const h of LAYAR) {
+      await buka(page, h);
+      const lebih = await page.evaluate(() => {
+        const W = document.documentElement.clientWidth;
+        const keluar = [...document.querySelectorAll("body *")].filter((e) => {
+          if (e.closest("svg, .chips, canvas, [hidden]")) return false;
+          const r = e.getBoundingClientRect();
+          return r.width && (r.right > W + 1 || r.left < -1);
+        });
+        return { geser: document.documentElement.scrollWidth - W, keluar: keluar.map((e) => e.id || e.className) };
+      });
+      expect(lebih, h || "menu").toEqual({ geser: 0, keluar: [] });
+      await page.goto("about:blank");
+    }
+  });
+
+test("8. di 390 px kotak jawaban ≥60% lebar, dan tetap terlihat saat keyboard terbuka @baru", async ({ page }) => {
+  for (const h of ["a-map", "b-capitals", "a-type", "a-flags", "a-learn"]) {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await buka(page, h);
+    const kotak = page.locator(/flags/.test(h) ? "#gIn" : "#mIn");
+    expect((await kotak.boundingBox()).width, h).toBeGreaterThanOrEqual(390 * 0.6);
+    // Android Chrome mengecilkan halaman saat keyboard terbuka (interactive-widget=resizes-content)
+    await page.setViewportSize({ width: 390, height: 430 });
+    await kotak.focus();
+    const b = await kotak.boundingBox();
+    expect(b.y, h).toBeGreaterThanOrEqual(0);
+    expect(b.y + b.height, h).toBeLessThanOrEqual(430);
+    await page.goto("about:blank");
+  }
+});
+
+test("8. di HP semua mode terlihat paling lama setelah satu kali gulir @baru", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await buka(page);
+  const bawah = await page.locator('#modes a:visible').evaluateAll((a) => Math.max(...a.map((x) => x.getBoundingClientRect().bottom + scrollY)));
+  expect(bawah).toBeLessThanOrEqual(844 * 2);
+});
+
+/* ---------- 9. aksesibilitas ---------- */
+for (const t of ["light", "dark"])
+  test(`9. axe: kontras dan struktur, mode ${t} @baru`, async ({ page }) => {
+    await page.emulateMedia({ colorScheme: t });
+    for (const h of LAYAR) {
+      await buka(page, h);
+      if (h === "a-learn") {
+        await page.locator("#mIn").fill("Jakarta");
+        await page.keyboard.press("Enter");
+      }
+      await page.addScriptTag({ path: AXE });
+      const v = await page.evaluate(async () =>
+        (await axe.run(document, { runOnly: ["wcag2a", "wcag2aa", "wcag21aa", "wcag22aa"] })).violations.map((x) => `${x.id}: ${x.nodes.slice(0, 3).map((n) => n.target + " " + (n.any[0]?.message || "")).join(" | ")}`),
+      );
+      expect(v, h || "menu").toEqual([]);
+      await page.goto("about:blank");
+    }
+  });
+
+test("9. target sentuh ≥44 px di HP @baru", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  for (const h of LAYAR) {
+    await buka(page, h);
+    const kecil = await page.locator("button:visible, a:visible, select:visible, label.btn:visible, input:visible").evaluateAll((els) =>
+      els.map((e) => [e.id || e.textContent.trim().slice(0, 30), e.getBoundingClientRect()]).filter(([, r]) => r.height < 43.5 || r.width < 43.5).map(([n, r]) => `${n} ${Math.round(r.width)}×${Math.round(r.height)}`),
+    );
+    expect(kecil, h || "menu").toEqual([]);
+    await page.goto("about:blank");
+  }
+});
+
+test("9. alur utama lewat keyboard saja, fokus terlihat @baru", async ({ page }) => {
+  await buka(page);
+  let sampai = false;
+  for (let i = 0; i < 40 && !sampai; i++) {
+    await page.keyboard.press("Tab");
+    const s = await page.evaluate(() => {
+      const e = document.activeElement,
+        c = getComputedStyle(e);
+      return { href: e.getAttribute("href") || "", garis: c.outlineStyle !== "none" && parseFloat(c.outlineWidth) >= 2, nama: e.id || e.textContent.trim().slice(0, 20) };
+    });
+    expect(s.garis, "fokus terlihat di " + s.nama).toBe(true);
+    sampai = s.href.startsWith("#a-type@");
+  }
+  expect(sampai).toBe(true);
+  await page.keyboard.press("Enter");
+  await expect(page.locator("#mIn")).toBeFocused();
+  await page.keyboard.type("Japan");
+  await expect(page.locator("#qScore")).toHaveText("1/197");
+});
+
+test("9. modal: fokus masuk, terkurung, Esc menutup, fokus kembali @baru", async ({ page }) => {
+  await buka(page, "a-type");
+  await page.locator("#giveBtn").focus();
+  await page.keyboard.press("Enter");
+  for (let i = 0; i < 6; i++) {
+    expect(await page.evaluate(() => !!document.activeElement.closest("#dlg"))).toBe(true);
+    await page.keyboard.press("Tab");
+  }
+  await page.keyboard.press("Escape");
+  await expect(page.locator("#modal")).toBeHidden();
+  expect(await page.evaluate(() => document.activeElement.id)).toBe("giveBtn");
+});
+
+/* ---------- 10. performa ---------- */
+test("10. sebelum globe, berkas awal menu tidak lebih berat dari versi lama @baru", async ({ page }) => {
+  const berat = {};
+  page.on("response", async (r) => {
+    const n = +(r.headers()["content-length"] || 0);
+    berat[new URL(r.url()).pathname] = n;
+  });
+  await buka(page);
+  await page.waitForTimeout(2500);
+  const awal = Object.entries(berat).filter(([u]) => !/globe\.js|vendor\/|icon-/.test(u)),
+    total = awal.reduce((s, [, n]) => s + n, 0);
+  // versi lama (gzip): diukur dengan server yang sama, lihat docs/QA.md. Huruf Google belum dihitung.
+  const LAMA_BYTE = +(process.env.LAMA_BYTE || 0) || 437_000;
+  console.log("berkas awal", total, JSON.stringify(awal));
+  expect(total).toBeLessThanOrEqual(LAMA_BYTE);
+});
+
+test("10. tidak ada galat di konsol di semua layar @baru", async ({ page }) => {
+  const galat = pantauGalat(page);
+  for (const h of LAYAR) {
+    await buka(page, h);
+    await page.waitForTimeout(400);
+  }
+  expect(galat).toEqual([]);
+});

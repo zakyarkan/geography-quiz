@@ -1,0 +1,165 @@
+import { test, expect } from "@playwright/test";
+import { byC, buka, daftar, jarak, terpilih, titikDi, pantauGalat } from "./bantu.mjs";
+
+const jawab = async (page, teks, kotak = "#mIn") => {
+  await page.locator(kotak).fill(teks);
+  await page.keyboard.press("Enter");
+};
+
+test("3. a-type: 197 nama menghasilkan 197/197", async ({ page }) => {
+  const galat = pantauGalat(page);
+  await buka(page, "a-type");
+  let n = 0;
+  for (const e of daftar("a-type")) {
+    await jawab(page, e.n);
+    await expect(page.locator("#qScore"), e.n).toHaveText(`${++n}/197`);
+  }
+  await expect(page.locator("#dlg")).toContainText("197");
+  await expect(page.locator("#dlg")).toContainText("100%");
+  expect(galat).toEqual([]);
+});
+
+test("3. alias dan salah ketik kecil diterima", async ({ page }) => {
+  await buka(page, "a-type");
+  const skor = page.locator("#qScore");
+  await jawab(page, "Burma");
+  await expect(skor).toHaveText("1/197");
+  await jawab(page, "Ivory Coast");
+  await expect(skor).toHaveText("2/197");
+  await jawab(page, "bukan negara");
+  await expect(page.locator("#mFb")).toContainText("Doesn't match");
+  await expect(skor).toHaveText("2/197");
+
+  // salah ketik satu huruf di kuis peta: huruf terakhir dari nama panjang diganti
+  await buka(page, "a-map@sa");
+  for (let i = 0; i < 12; i++) {
+    const c = await terpilih(page, "A"),
+      nama = byC[c].n;
+    if (nama.length >= 7 && !/ /.test(nama)) {
+      await jawab(page, nama.slice(0, 3) + nama.slice(4));
+      await expect(page.locator("#mFb")).toHaveClass(/ok/);
+      await expect(page.locator("#mFb")).toContainText("spelling forgiven");
+      return;
+    }
+    await jawab(page, nama);
+  }
+  throw new Error("tidak ada nama yang cocok untuk dites");
+});
+
+for (const k of ["a-map", "a-capitals", "b-map", "b-capitals"])
+  test(`4. ${k}: pindah otomatis ke tempat terdekat sampai habis`, async ({ page }) => {
+    test.setTimeout(240_000);
+    const sec = k[0].toUpperCase();
+    await buka(page, k);
+    const buka_ = new Set(daftar(k).map((e) => e.c));
+    const n = buka_.size;
+    let c = await terpilih(page, sec);
+    expect(buka_.has(c), "satu tempat langsung terpilih saat mulai").toBe(true);
+    await expect(page.locator("#mIn")).toBeFocused();
+    for (let i = 1; i <= n; i++) {
+      await page.keyboard.insertText(/capitals/.test(k) ? byC[c].cap.split(" / ")[0] : byC[c].n);
+      await page.keyboard.press("Enter");
+      await expect(page.locator("#qScore"), byC[c].n).toHaveText(`${i}/${n}`);
+      buka_.delete(c);
+      if (!buka_.size) break;
+      const baru = await terpilih(page, sec);
+      expect(buka_.has(baru), `setelah ${c} pindah ke ${baru}`).toBe(true);
+      const min = Math.min(...[...buka_].map((x) => jarak(c, x)));
+      expect(jarak(c, baru), `${c} → ${baru} harus yang terdekat`).toBeCloseTo(min, 3);
+      expect(await page.evaluate(() => document.activeElement.id)).toBe("mIn");
+      c = baru;
+    }
+    await expect(page.locator("#dlg")).toContainText("100%");
+  });
+
+test("4. klik manual, Cancel, Random, dan Esc tetap jalan", async ({ page }) => {
+  await buka(page, "a-map");
+  await page.waitForTimeout(600);
+  await page.locator("#zReset").click();
+  await page.waitForTimeout(600);
+  const t = await titikDi(page, "BR", "A");
+  await page.mouse.click(t.x, t.y);
+  expect(await terpilih(page, "A")).toBe("BR");
+  await expect(page.locator("#mIn")).toBeFocused();
+  await page.locator("#mCancel").click();
+  expect(await terpilih(page, "A")).toBe(null);
+  await page.locator("#mRand").click();
+  expect(await terpilih(page, "A")).not.toBe(null);
+  await page.keyboard.press("Escape");
+  expect(await terpilih(page, "A")).toBe(null);
+});
+
+test("jawaban salah memindahkan soal dan tercatat merah", async ({ page }) => {
+  await buka(page, "a-map@eu");
+  const c = await terpilih(page, "A");
+  await jawab(page, "zzzz");
+  await expect(page.locator("#mFb")).toHaveClass(/no/);
+  await expect(page.locator("#mFb")).toContainText(byC[c].n);
+  expect(await terpilih(page, "A")).not.toBe(c);
+  await expect(page.locator("#qScore")).toHaveText("0/46");
+});
+
+test("a-click: tebakan benar, lalu tiga kali salah", async ({ page }) => {
+  await buka(page, "a-click");
+  const nama = async () => (await page.locator("#mPrompt b").first().textContent()).trim();
+  const cari = (t) => daftar("a-click").find((e) => t === e.n || t.startsWith(e.n + " ("));
+  for (let i = 0; i < 60; i++) {
+    const e = cari(await nama()),
+      t = await titikDi(page, e.c, "A");
+    if (t) {
+      await page.mouse.click(t.x, t.y);
+      await expect(page.locator("#mFb")).toContainText("Correct");
+      await expect(page.locator("#qScore")).toHaveText("1/197");
+      break;
+    }
+    await page.locator("#mSkip").click();
+  }
+  const soal = cari(await nama()),
+    salah = soal.c === "BR" ? "AU" : "BR",
+    t = await titikDi(page, salah, "A");
+  for (let i = 0; i < 3; i++) await page.mouse.click(t.x, t.y);
+  await expect(page.locator("#mFb")).toContainText("Three wrong tries");
+  expect(cari(await nama()).c).not.toBe(soal.c);
+});
+
+for (const [k, n] of [["a-flags", 197], ["a-shapes", 197], ["b-flags", 247]])
+  test(`${k}: seluruh kisi bisa dijawab`, async ({ page }) => {
+    await buka(page, k);
+    for (let i = 1; i <= n; i++) {
+      const c = await page.locator(".tile.cur").getAttribute("data-c");
+      await page.locator("#gIn").fill(byC[c].n);
+      await page.keyboard.press("Enter");
+      await expect(page.locator("#qScore"), byC[c].n).toHaveText(`${i}/${n}`);
+    }
+    await expect(page.locator("#dlg")).toContainText("100%");
+  });
+
+test("menyerah menampilkan yang salah dan yang belum dijawab", async ({ page }) => {
+  await buka(page, "a-map@sa");
+  await jawab(page, "zzzz");
+  await page.locator("#giveBtn").click();
+  await page.locator('[data-act="give"]').click();
+  await expect(page.locator("#dlg")).toContainText("Wrong (1)");
+  await expect(page.locator("#dlg")).toContainText("Unanswered (11)");
+  await page.locator('[data-act="again"]').click();
+  await expect(page.locator("#qScore")).toHaveText("0/12");
+});
+
+test("Learn: klik peta, cari nama, cari ibu kota, wilayah tanpa bentuk", async ({ page }) => {
+  await buka(page, "a-learn");
+  const t = await titikDi(page, "BR", "A");
+  await page.mouse.click(t.x, t.y);
+  await expect(page.locator("#lCard")).toContainText("Brazil");
+  await expect(page.locator("#lCard")).toContainText("Brasília");
+  await expect(page.locator("#lCard img")).toBeVisible();
+  await jawab(page, "Jakarta");
+  await expect(page.locator("#lCard")).toContainText("Indonesia");
+  await buka(page, "b-learn");
+  await jawab(page, "Crimean Tatars"); // disorot lewat hl
+  await expect(page.locator("#lCard")).toContainText("Crimean Tatars");
+  await jawab(page, "Esperantujo"); // tidak digambar di peta
+  await expect(page.locator("#lCard")).toContainText("Esperantujo");
+  await expect(page.locator("#vMap")).toContainText(/isn.t drawn on the map/i);
+  await jawab(page, "Crimea");
+  await expect(page.locator("#lCard")).toContainText("Also here");
+});

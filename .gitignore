@@ -1,0 +1,12 @@
+# alat bantu lokal, bukan bagian situs
+.claude/
+.impeccable/
+.taste-skill/
+skills-lock.json
+referensi/
+impor/
+PROMPT-claude-code.md
+
+# tes
+tes/node_modules/
+tes/layar/
