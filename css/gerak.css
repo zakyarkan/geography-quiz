@@ -1,0 +1,117 @@
+/* =====================================================================
+   GERAK. Satu-satunya tempat untuk transition dan animation di CSS.
+   Berkas ini tidak mengatur warna, huruf, jarak, atau ukuran.
+
+   Yang sengaja TIDAK bergerak: mengetik, Enter, umpan balik benar atau
+   salah, ganti soal, ganti tab, ganti filter, dan semua path di peta.
+   Satu kuis bisa berisi 197 jawaban, jadi setiap jeda terasa.
+
+   Gerak kamera peta ada di flyTo() (app.js). Gerak globe ada di blok
+   GERAK (globe.js).
+   ===================================================================== */
+:root {
+  --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+  --masuk: 220ms;
+  --keluar: 150ms; /* menutup selalu lebih cepat dari membuka */
+}
+
+/* ---------- efek tekan ---------- */
+.btn,
+.card,
+.chip,
+.tabs button,
+.zoom button,
+.lcard .lx {
+  transition: scale 140ms var(--ease-out);
+}
+:is(.btn, .card, .chip, .tabs button, .zoom button, .lcard .lx):active {
+  scale: 0.97;
+}
+
+/* ---------- modal, kartu Learn, toast ----------
+   Semuanya dibuka dan ditutup lewat atribut hidden. "display ... allow-discrete" membuat
+   elemennya tetap tergambar sampai geraknya selesai. Browser lama langsung menampilkannya. */
+.modal,
+.lcard,
+.toast {
+  transition:
+    opacity var(--masuk) var(--ease-out),
+    translate var(--masuk) var(--ease-out),
+    display var(--masuk) allow-discrete;
+}
+.dlg {
+  transition: scale var(--masuk) var(--ease-out);
+}
+:is(.modal, .lcard, .toast)[hidden] {
+  opacity: 0;
+  transition-duration: var(--keluar);
+  pointer-events: none; /* yang sedang menutup tidak menghalangi peta di bawahnya */
+}
+.modal[hidden] .dlg {
+  scale: 0.97;
+  transition-duration: var(--keluar);
+}
+.toast[hidden] {
+  translate: 0 -8px;
+}
+.lcard[hidden] {
+  translate: -12px 0;
+}
+@starting-style {
+  :is(.modal, .lcard, .toast):not([hidden]) {
+    opacity: 0;
+  }
+  .modal:not([hidden]) .dlg {
+    scale: 0.96;
+  }
+  .toast:not([hidden]) {
+    translate: 0 -8px;
+  }
+  .lcard:not([hidden]) {
+    translate: -12px 0;
+  }
+}
+/* HP: kartu Learn adalah lembar bawah, jadi datangnya dari bawah */
+@media (max-width: 600px) {
+  .lcard[hidden] {
+    translate: 0 16px;
+  }
+  @starting-style {
+    .lcard:not([hidden]) {
+      translate: 0 16px;
+    }
+  }
+}
+
+/* ---------- globe ---------- */
+/* kanvasnya datang belakangan, setelah Three.js dimuat. Tanpa ini ia muncul mendadak. */
+#globe canvas {
+  transition: opacity 250ms var(--ease-out);
+}
+@starting-style {
+  #globe canvas {
+    opacity: 0;
+  }
+}
+
+/* ---------- gerak dikurangi: pudar tetap ada, perpindahan hilang ---------- */
+@media (prefers-reduced-motion: reduce) {
+  :is(.btn, .card, .chip, .tabs button, .zoom button, .lcard .lx):active,
+  .modal .dlg,
+  .modal[hidden] .dlg {
+    scale: none;
+  }
+  .lcard[hidden],
+  .toast[hidden] {
+    translate: none;
+  }
+  @starting-style {
+    .modal:not([hidden]) .dlg {
+      scale: none;
+    }
+    .lcard:not([hidden]),
+    .toast:not([hidden]) {
+      translate: none;
+    }
+  }
+}

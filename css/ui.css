@@ -182,6 +182,9 @@ h1 {
   touch-action: pan-y;
   cursor: grab;
 }
+#globe:active {
+  cursor: grabbing;
+}
 #globe canvas {
   grid-area: 1 / 1;
   display: block;

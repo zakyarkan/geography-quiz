@@ -444,7 +444,17 @@
       .sort((a, b) => b[1][0] - a[1][0] || b[1][0] / b[1][1] - a[1][0] / a[1][1])
       .slice(0, 20);
   }
+  function renderGlobe() {
+    const mas = Object.values(mastery()),
+      nOk = mas.filter((x) => x === "ok").length,
+      nA = E.filter((e) => inSec(e, "A")).length;
+    $("#globeKet").innerHTML = mas.length
+      ? `<span><i class="ok"></i><strong>${nOk}</strong> known</span><span><i class="no"></i><strong>${mas.length - nOk}</strong> to practise</span><span><i></i><strong>${nA - mas.length}</strong> not played</span>`
+      : "Countries you get right turn green here.";
+    requestAnimationFrame(drawBanner);
+  }
   function renderStats() {
+    renderGlobe();
     const keys = Object.keys(MODES).filter((k) => !MODES[k].learn && topWrong(k).length);
     const sel = $("#stSel");
     if (!keys.length) {
@@ -596,12 +606,6 @@
     utama.innerHTML = sv
       ? `Resume ${esc(MODES[sv.k].t)} <small>${Object.values(sv.sv.st).filter((v) => v === "ok").length}/${sv.n}</small>`
       : "Name the countries";
-    const mas = Object.values(mastery()),
-      nOk = mas.filter((x) => x === "ok").length,
-      nA = E.filter((e) => inSec(e, "A")).length;
-    $("#globeKet").innerHTML = mas.length
-      ? `<span><i class="ok"></i><strong>${nOk}</strong> known</span><span><i class="no"></i><strong>${mas.length - nOk}</strong> to practise</span><span><i></i><strong>${nA - mas.length}</strong> not played</span>`
-      : "Countries you get right turn green here.";
     $("#luring").hidden = navigator.onLine;
     renderStats();
     syncUI();
@@ -1064,7 +1068,29 @@
   /* globe di menu. Three.js dan map.json baru diambil setelah menu tampil.
      Kalau WebGL tidak ada atau gagal, peta datar di #bannerCv yang dipakai. */
   let MAP = null,
-    noGlobe = false;
+    noGlobe = false,
+    TADI = null, // kuis yang baru ditinggalkan: [mode, wilayah]
+    masLama = mastery(); // penguasaan saat globe terakhir digambar
+  addEventListener("hashchange", (e) => {
+    const [k, r] = decodeURIComponent(new URL(e.oldURL).hash.slice(1)).split("@");
+    TADI = MODES[k] && !MODES[k].learn ? [k, r || "all"] : null;
+  });
+  // kuis yang baru selesai (tidak menyisakan simpanan): benua tujuan globe dan negara yang baru dikuasai
+  function barusan(mas, col) {
+    const res = { baru: {}, ke: null },
+      per = {};
+    if (TADI && !store.get(saveKey(...TADI), null)) {
+      for (const c in mas)
+        if (mas[c] === "ok" && masLama[c] !== "ok") {
+          res.baru[c] = col[masLama[c]] || null;
+          per[byC[c].r] = (per[byC[c].r] || 0) + 1;
+        }
+      res.ke = TADI[1] !== "practice" && TADI[1] !== "all" ? TADI[1] : Object.keys(per).sort((a, b) => per[b] - per[a])[0] || null;
+    }
+    TADI = null;
+    masLama = mas;
+    return res;
+  }
   async function drawBanner() {
     if ($("#menu").hidden) return;
     const cv = $("#bannerCv");
@@ -1080,7 +1106,7 @@
       try {
         const globe = await import("./globe.js");
         if ($("#menu").hidden) return;
-        globe.tampil({ wadah: $("#globe"), MAP, warna, negara: Object.fromEntries(Object.entries(mas).map(([c, s]) => [c, col[s]])) });
+        globe.tampil({ wadah: $("#globe"), MAP, warna, negara: Object.fromEntries(Object.entries(mas).map(([c, s]) => [c, col[s]])), ...barusan(mas, col) });
         cv.hidden = true;
         return;
       } catch (e) {
@@ -1506,17 +1532,28 @@
     cancelAnimationFrame(anim);
     const vw = MAP.vb[2];
     t = { ...t, cx: t.cx + vw * Math.round((cam.cx - t.cx) / vw) }; // shortest way round
+    if (matchMedia("(prefers-reduced-motion: reduce)").matches) {
+      Object.assign(cam, t);
+      commit();
+      return;
+    }
     const f = { ...cam },
       t0 = performance.now(),
-      D = 420;
+      D = 260; // ms. Tanda arah pindahnya saja, jadi sesingkat mungkin
+    let last = f;
     const step = (now) => {
-      const k = Math.min(1, (now - t0) / D),
-        e = k < 0.5 ? 2 * k * k : 1 - (-2 * k + 2) ** 2 / 2;
+      // kameranya digeser pihak lain di tengah jalan (roda mouse): berhenti, jangan berebut
+      const dx = (cam.cx - last.cx) / vw;
+      if (cam.z !== last.z || cam.cy !== last.cy || Math.abs(dx - Math.round(dx)) > 1e-9) return;
+      const k = Math.min(1, Math.max(0, (now - t0) / D)),
+        e = 1 - (1 - k) ** 4; // cepat di awal: Enter langsung terasa dijawab
       const lz = Math.log(f.z) + (Math.log(t.z) - Math.log(f.z)) * e;
       cam.z = Math.exp(lz);
       cam.cx = f.cx + (t.cx - f.cx) * e;
       cam.cy = f.cy + (t.cy - f.cy) * e;
       if (k < 1) {
+        clampCam();
+        last = { ...cam };
         preview();
         anim = requestAnimationFrame(step);
       } else commit();
@@ -2168,11 +2205,7 @@
     $("#gBig").innerHTML = itemHTML(c, true);
     $("#gPrompt").innerHTML =
       `Question <b>${G.order.indexOf(c) + 1}</b> of ${G.order.length}: which ${Q.m.sec === "A" ? "country" : "territory"} ${Q.m.item === "flag" ? "has this flag" : "has this shape"}?`;
-    if (scroll)
-      G.tiles[c].scrollIntoView({
-        block: "nearest",
-        behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth",
-      });
+    if (scroll) G.tiles[c].scrollIntoView({ block: "nearest", behavior: "instant" });
   }
   function nextOpen(from) {
     const o = G.order,

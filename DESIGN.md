@@ -86,3 +86,26 @@ Satu keluarga: **Archivo** (grotesk, OFL), disimpan sebagai `fonts/archivo.woff2
 ## Yang dihindari
 
 Gradien, kaca buram, kilau, kartu di dalam kartu, label kecil huruf kapital, emoji sebagai ikon, bayangan, sudut membulat besar.
+
+## Gerak
+
+Gerak CSS hanya di `css/gerak.css`, gerak globe di blok `GERAK` di `globe.js`, gerak kamera peta di `flyTo()`. Dijaga oleh `tes/batas.mjs` dan `tes/06-gerak.spec.mjs`.
+
+| Before | After | Why |
+|---|---|---|
+| Kamera pindah 420 ms, `ease-in-out` | 260 ms, cepat di awal lalu melambat | Dipakai sampai 197 kali per kuis. Awal yang cepat membuat Enter terasa langsung dijawab |
+| Kamera berebut dengan roda mouse | Berhenti begitu roda digerakkan | Yang dilakukan pemain selalu menang atas gerak otomatis |
+| Reduced motion diabaikan kamera | Langsung pindah | Perpindahan besar seperti inilah yang membuat pusing |
+| Kisi bergulir halus ke soal berikutnya | Langsung | Ganti soal terjadi ratusan kali |
+| Tempat yang ditunjuk berkedip | Garis tebal diam | Peta 1.341 path tidak boleh dianimasikan |
+| Tombol tidak bereaksi saat ditekan | `scale` 0,97, 140 ms | Tanda bahwa tekanannya diterima |
+| Modal muncul mendadak | Masuk 220 ms dari `scale` 0,96 dan pudar, keluar 150 ms | Jarang muncul, dan muncul di atas pekerjaan pemain |
+| Kartu Learn muncul mendadak | Masuk 220 ms: dari kiri di PC, dari bawah di HP | Menunjukkan dari mana asalnya. Ganti isi saat sudah terbuka: tanpa gerak |
+| Toast muncul mendadak | Turun 8 px sambil memudar, 220 ms, keluar 150 ms | Terlihat di sudut mata tanpa mengganggu |
+| Gambar peta diam di menu | Globe mengikuti jari satu banding satu, lalu melambat sendiri | Benda yang dipegang harus terasa dipegang |
+| | Putaran perkenalan 1,4 detik, sekali | Memberi tahu bahwa globe ini bisa diputar |
+| | Selesai kuis: 0,6 detik ke benuanya, lalu negara baru menjadi hijau dari barat ke timur, paling lama 0,8 detik | Satu-satunya perayaan. Tombol, ketukan, atau gulir apa pun melewatinya |
+
+**Sengaja tidak bergerak:** mengetik, Enter, umpan balik, ganti soal, ganti tab, ganti filter, hover, dan semua path peta.
+
+**Reduced motion:** pudar tetap ada, semua perpindahan dan skala hilang. Globe tidak berputar sendiri, tetapi tetap bisa diseret.

@@ -1,5 +1,7 @@
 import { test, expect } from "@playwright/test";
 import { execFileSync } from "node:child_process";
+import { readFileSync } from "node:fs";
+import { resolve } from "node:path";
 import { AKAR, E, MAP, FLAGS, SHAPES, SOAL, bagianA, buka, daftar } from "./bantu.mjs";
 
 const hitung = (f) => E.filter(f).length;
@@ -96,3 +98,27 @@ for (const sec of ["A", "B"])
     // alias berisi nama Indonesia, jadi tidak boleh tampil
     console.log(`Learn ${sec}: ${kartu.length} kartu, ${kartu.filter((k) => k.gambar).length} bendera, ${kartu.filter((k) => k.dd.Capital === "None").length} tanpa ibu kota, ${kartu.filter((k) => k.dd.Note).length} catatan, ${kartu.filter((k) => !k.digambar).length} tidak digambar`);
   });
+
+/* ---------- bagian 1: app.js, yang dilarang diubah harus sama persis dengan versi lama ---------- */
+test("logika kuis, simpanan, kamera, dan gestur tidak berubah", () => {
+  const lama = execFileSync("git", ["show", "8d26804:app.js"], { cwd: AKAR, encoding: "utf8", maxBuffer: 1e7 }),
+    baru = readFileSync(resolve(AKAR, "app.js"), "utf8");
+  const ambil = (s, n) => (new RegExp(`^  (?:async )?function ${n}\\([\\s\\S]*?^  \\}\\n`, "m").exec(s) || new RegExp(`^  const ${n} = [\\s\\S]*?;\\n`, "m").exec(s) || [])[0];
+  const daftar_ = `norm dl buildIndex judge judgeQ submit listFor nearestOpen loadSave saveQ reconcile mergeRaw migrateKeys importJSON
+    SYNCK slot bestKey saveKey packJSON toCode fromText stat topWrong counts
+    dims base viewOf clampCam wrapX commit preview zoomAt regionHome homeView inView bbOf focusEnt zbtn
+    startPinch endPtr entAt tapAt hover paint flash select autoOn centerOf autoGo autoStart deselect freeCheck prefixPending nextClick clickAnswer
+    startMap startGrid nextOpen newQuiz startTimer stopTimer updScore modal closeModal learnFind learnGo learnSearch learnShow begin start route`.split(/\s+/);
+  for (const n of daftar_) {
+    expect(ambil(lama, n), n + " ada di versi lama").toBeTruthy();
+    expect(ambil(baru, n), n).toBe(ambil(lama, n));
+  }
+  // penangan gestur di peta: dari "pointer gestures" sampai tombol zoom
+  const gestur = (s) => s.slice(s.indexOf("  // pointer gestures"), s.indexOf("  function entAt("));
+  expect(gestur(baru)).toBe(gestur(lama));
+  // kunci penyimpanan dan alamat mode
+  const kunci = (s) => [...new Set(s.match(/kgd:[a-z0-9]+/g))].sort();
+  expect(kunci(baru)).toEqual(kunci(lama));
+  const mode = (s) => s.match(/^    "[ab]-[a-z]+": \{/gm);
+  expect(mode(baru)).toEqual(mode(lama));
+});
