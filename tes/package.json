@@ -1,0 +1,17 @@
+{
+  "name": "tes-geoquiz",
+  "private": true,
+  "type": "module",
+  "description": "Tes World Geography Quiz. Folder ini tidak ikut dipakai situsnya.",
+  "scripts": {
+    "tes": "node batas.mjs && playwright test",
+    "lama": "LAMA=1 playwright test",
+    "batas": "node batas.mjs",
+    "layar": "node layar.mjs",
+    "server": "node server.mjs"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.63.0",
+    "axe-core": "^4.10.0"
+  }
+}

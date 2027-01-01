@@ -1,0 +1,125 @@
+import { test, expect } from "@playwright/test";
+import { execFileSync } from "node:child_process";
+import { readFileSync } from "node:fs";
+import { resolve } from "node:path";
+import { AKAR, E, MAP, FLAGS, SHAPES, SOAL, bagianA, buka, daftar } from "./bantu.mjs";
+
+const hitung = (f) => E.filter(f).length;
+
+test("1. berkas data dan CNAME tidak berubah dari main", () => {
+  const beda = execFileSync("git", ["diff", "--name-only", "8d26804", "--", "data", "CNAME"], { cwd: AKAR, encoding: "utf8" })
+    .split("\n")
+    .filter((x) => x && x !== "data/extra.json");
+  expect(beda).toEqual([]);
+});
+
+test("1. angka kontrol data", () => {
+  expect(E.length).toBe(449);
+  expect([hitung(bagianA), hitung((e) => !bagianA(e))]).toEqual([197, 252]);
+  expect([hitung((e) => e.cap), hitung((e) => !e.cap)]).toEqual([406, 43]);
+  expect([hitung((e) => e.o && !bagianA(e)), hitung((e) => e.o && bagianA(e))]).toEqual([252, 6]);
+  expect(new Set(E.map((e) => e.r)).size).toBe(7);
+  expect([FLAGS.length, FLAGS.filter((f) => f[2].startsWith("<")).length]).toEqual([446, 248]);
+  expect(hitung((e) => !e.f)).toBe(3);
+  expect(E.filter((e) => e.fs).map((e) => e.n)).toEqual(["Howland Island", "Jarvis Island"]);
+  expect(SHAPES.length).toBe(197);
+  expect(MAP.units.length).toBe(444);
+  expect([hitung((e) => !e.m), hitung((e) => !e.m && e.hl)]).toEqual([14, 7]);
+  const jum = (k) => E.reduce((s, e) => s + (e[k] || []).length, 0);
+  expect([jum("al"), jum("ca")]).toEqual([871, 255]);
+});
+
+test("1. peta A berisi 1.341 path dan 174 lingkaran", async ({ page }) => {
+  await buka(page, "a-type");
+  expect(await page.locator("#mapSvg path").count()).toBe(1341);
+  expect(await page.locator("#mapSvg circle").count()).toBe(174);
+});
+
+for (const [k, n] of Object.entries(SOAL))
+  test(`2. jumlah soal ${k} = ${n}`, async ({ page }) => {
+    expect(daftar(k).length).toBe(n);
+    await buka(page);
+    await expect(page.locator(`a[href^="#${k}@"]`).first()).toContainText(String(n));
+    await buka(page, k);
+    await expect(page.locator("#qScore")).toHaveText(`0/${n}`);
+    if (/flags|shapes/.test(k)) await expect(page.locator("#gGrid .tile")).toHaveCount(n);
+  });
+
+for (const [k, n] of [["a-learn", 197], ["b-learn", 252]])
+  test(`2. jumlah entitas ${k} = ${n}`, async ({ page }) => {
+    await buka(page);
+    await expect(page.locator(`.cards a[href="#${k}"]`)).toContainText(String(n));
+    await buka(page, k);
+    await expect(page.locator("#lList option:not([label])")).toHaveCount(n);
+  });
+
+/* ---------- bagian 4: setiap entitas lengkap di kartu Learn ---------- */
+const REGION = { af: "Africa", na: "North & Central America", sa: "South America", as: "Asia", eu: "Europe", oc: "Oceania", an: "Antarctica" };
+for (const sec of ["A", "B"])
+  test(`Learn ${sec}: semua entitas tampil dengan bendera, ibu kota, benua, dan keterangannya @baru`, async ({ page }) => {
+    await buka(page, sec === "A" ? "a-learn" : "b-learn");
+    const pool = E.filter((e) => bagianA(e) === (sec === "A"));
+    await expect.poll(() => page.evaluate(() => performance.getEntriesByName(new URL("data/flags.json", location.href).href).length)).toBeGreaterThan(0);
+    const kartu = await page.evaluate(async (nama) => {
+      const inp = document.querySelector("#mIn"),
+        form = document.querySelector("#mForm"),
+        kotak = document.querySelector("#lCard"),
+        hasil = [];
+      for (const n of nama) {
+        inp.value = n;
+        form.requestSubmit();
+        for (let i = 0; i < 200 && !document.querySelector("#lFlag")?.firstElementChild; i++) await new Promise((r) => setTimeout(r, 5));
+        const dd = {};
+        for (const dt of kotak.querySelectorAll("dt")) dd[dt.textContent] = dt.nextElementSibling.textContent;
+        hasil.push({
+          n: kotak.querySelector("h3").textContent,
+          dd,
+          gambar: !!kotak.querySelector("#lFlag img"),
+          tulisan: kotak.querySelector("#lFlag").textContent,
+          digambar: !kotak.textContent.includes("Not drawn on the map."),
+          sorot: document.querySelectorAll('#mapSvg .sel:not([style*="display:none"]):not([style*="display: none"])').length > 0,
+          juga: [...kotak.querySelectorAll(".lalso button")].map((b) => b.textContent),
+        });
+      }
+      return hasil;
+    }, pool.map((e) => e.n));
+    const punya = new Set(FLAGS.map((f) => f[0]));
+    for (const [i, e] of pool.entries()) {
+      const dd = { Capital: e.cap || "None", Region: REGION[e.r] };
+      if (e.o) dd[sec === "A" ? "Note" : "Status"] = e.o;
+      const diPeta = !!(e.m || e.hl);
+      expect(kartu[i], e.c).toMatchObject({ n: e.n, dd, gambar: punya.has(e.c), tulisan: punya.has(e.c) ? "" : "No flag", digambar: diPeta, sorot: diPeta });
+      expect(Object.keys(kartu[i].dd).sort(), e.c).toEqual(Object.keys(dd).sort());
+    }
+    // wilayah yang menumpang di bentuk tempat lain disebut di kartu tempat itu
+    for (const e of pool)
+      for (const h of e.hl || [])
+        if (h[0] !== "#" && pool.some((x) => x.c === h)) expect(kartu[pool.findIndex((x) => x.c === h)].juga, h).toContain(e.n);
+    // alias berisi nama Indonesia, jadi tidak boleh tampil
+    console.log(`Learn ${sec}: ${kartu.length} kartu, ${kartu.filter((k) => k.gambar).length} bendera, ${kartu.filter((k) => k.dd.Capital === "None").length} tanpa ibu kota, ${kartu.filter((k) => k.dd.Note).length} catatan, ${kartu.filter((k) => !k.digambar).length} tidak digambar`);
+  });
+
+/* ---------- bagian 1: app.js, yang dilarang diubah harus sama persis dengan versi lama ----------
+   modal() dan closeModal() tidak ada di daftar: pemilik situs mengizinkan keduanya diubah untuk fokus keyboard. */
+test("logika kuis, simpanan, kamera, dan gestur tidak berubah", () => {
+  const lama = execFileSync("git", ["show", "8d26804:app.js"], { cwd: AKAR, encoding: "utf8", maxBuffer: 1e7 }),
+    baru = readFileSync(resolve(AKAR, "app.js"), "utf8");
+  const ambil = (s, n) => (new RegExp(`^  (?:async )?function ${n}\\([\\s\\S]*?^  \\}\\n`, "m").exec(s) || new RegExp(`^  const ${n} = [\\s\\S]*?;\\n`, "m").exec(s) || [])[0];
+  const daftar_ = `norm dl buildIndex judge judgeQ submit listFor nearestOpen loadSave saveQ reconcile mergeRaw migrateKeys importJSON
+    SYNCK slot bestKey saveKey packJSON toCode fromText stat topWrong counts
+    dims base viewOf clampCam wrapX commit preview zoomAt regionHome homeView inView bbOf focusEnt zbtn
+    startPinch endPtr entAt tapAt hover paint flash select autoOn centerOf autoGo autoStart deselect freeCheck prefixPending nextClick clickAnswer
+    startMap startGrid nextOpen newQuiz startTimer stopTimer updScore learnFind learnGo learnSearch learnShow begin start route`.split(/\s+/);
+  for (const n of daftar_) {
+    expect(ambil(lama, n), n + " ada di versi lama").toBeTruthy();
+    expect(ambil(baru, n), n).toBe(ambil(lama, n));
+  }
+  // penangan gestur di peta: dari "pointer gestures" sampai tombol zoom
+  const gestur = (s) => s.slice(s.indexOf("  // pointer gestures"), s.indexOf("  function entAt("));
+  expect(gestur(baru)).toBe(gestur(lama));
+  // kunci penyimpanan dan alamat mode
+  const kunci = (s) => [...new Set(s.match(/kgd:[a-z0-9]+/g))].sort();
+  expect(kunci(baru)).toEqual(kunci(lama));
+  const mode = (s) => s.match(/^    "[ab]-[a-z]+": \{/gm);
+  expect(mode(baru)).toEqual(mode(lama));
+});
