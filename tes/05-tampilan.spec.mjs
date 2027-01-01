@@ -6,13 +6,14 @@ const AXE = createRequire(import.meta.url).resolve("axe-core/axe.min.js");
 const LAYAR = ["", "a-map", "a-click", "a-flags", "a-shapes", "a-learn", "b-map"];
 
 /* ---------- 7. globe ---------- */
+const KANVAS = "#globe canvas:not(#bannerCv)";
 const PROGRES = { "a-map": { FR: [1, 4], ID: [0, 5], KI: [6, 7] } };
 
 test("7. globe tampil di menu dan berisi kanvas WebGL @baru", async ({ page }) => {
   const galat = pantauGalat(page);
   await page.addInitScript((s) => localStorage.setItem("kgd:stats", JSON.stringify(s)), PROGRES);
   await buka(page);
-  await expect(page.locator("#globe canvas")).toBeVisible({ timeout: 20_000 });
+  await expect(page.locator(KANVAS)).toBeVisible({ timeout: 20_000 });
   await expect(page.locator("#bannerCv")).toBeHidden();
   expect(galat).toEqual([]);
 });
@@ -47,11 +48,11 @@ test("7. tanpa WebGL, gambar peta cadangan muncul @baru", async ({ page }) => {
 
 test("7. globe dibuang saat masuk kuis dan muncul lagi di menu @baru", async ({ page }) => {
   await buka(page);
-  await expect(page.locator("#globe canvas")).toBeVisible({ timeout: 20_000 });
+  await expect(page.locator(KANVAS)).toBeVisible({ timeout: 20_000 });
   await page.locator('a[href^="#a-type@"]').first().click();
-  await expect(page.locator("#globe canvas")).toHaveCount(0);
+  await expect(page.locator(KANVAS)).toHaveCount(0);
   await page.locator("#backBtn").click();
-  await expect(page.locator("#globe canvas")).toBeVisible({ timeout: 20_000 });
+  await expect(page.locator(KANVAS)).toBeVisible({ timeout: 20_000 });
 });
 
 /* ---------- 8. ukuran layar ---------- */
@@ -120,7 +121,7 @@ test("9. target sentuh ≥44 px di HP @baru", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   for (const h of LAYAR) {
     await buka(page, h);
-    const kecil = await page.locator("button:visible, a:visible, select:visible, label.btn:visible, input:visible").evaluateAll((els) =>
+    const kecil = await page.locator("button:visible, a:visible, select:visible, label.btn:visible, input:visible:not([type=file])").evaluateAll((els) =>
       els.map((e) => [e.id || e.textContent.trim().slice(0, 30), e.getBoundingClientRect()]).filter(([, r]) => r.height < 43.5 || r.width < 43.5).map(([n, r]) => `${n} ${Math.round(r.width)}×${Math.round(r.height)}`),
     );
     expect(kecil, h || "menu").toEqual([]);
@@ -162,20 +163,21 @@ test("9. modal: fokus masuk, terkurung, Esc menutup, fokus kembali @baru", async
 });
 
 /* ---------- 10. performa ---------- */
+/* Versi lama, diukur dengan server dan cara yang sama (gzip), ditambah huruf Rubik dari Google:
+   css 872 B + woff2 latin 35.348 B. Peta (map.json) dihitung di kedua versi, walaupun di versi
+   baru peta baru diminta bersama globe. */
+const LAMA_BYTE = { semua: 448_138, tanpaPeta: 86_518 };
 test("10. sebelum globe, berkas awal menu tidak lebih berat dari versi lama @baru", async ({ page }) => {
   const berat = {};
-  page.on("response", async (r) => {
-    const n = +(r.headers()["content-length"] || 0);
-    berat[new URL(r.url()).pathname] = n;
-  });
+  page.on("response", (r) => (berat[new URL(r.url()).pathname] = +(r.headers()["content-length"] || 0)));
   await buka(page);
-  await page.waitForTimeout(2500);
-  const awal = Object.entries(berat).filter(([u]) => !/globe\.js|vendor\/|icon-/.test(u)),
-    total = awal.reduce((s, [, n]) => s + n, 0);
-  // versi lama (gzip): diukur dengan server yang sama, lihat docs/QA.md. Huruf Google belum dihitung.
-  const LAMA_BYTE = +(process.env.LAMA_BYTE || 0) || 437_000;
-  console.log("berkas awal", total, JSON.stringify(awal));
-  expect(total).toBeLessThanOrEqual(LAMA_BYTE);
+  await page.locator(KANVAS).waitFor({ timeout: 20_000 });
+  const jumlah = (re) => Object.entries(berat).reduce((s, [u, n]) => s + (re.test(u) ? 0 : n), 0);
+  const semua = jumlah(/globe\.js|vendor\/|icon-|webmanifest/),
+    tanpaPeta = jumlah(/globe\.js|vendor\/|icon-|webmanifest|map\.json/);
+  console.log(`berkas awal: ${semua} B (tanpa peta ${tanpaPeta} B), globe ${berat["/globe.js"] + berat["/vendor/three.js"]} B`);
+  expect(semua).toBeLessThanOrEqual(LAMA_BYTE.semua);
+  expect(tanpaPeta).toBeLessThanOrEqual(LAMA_BYTE.tanpaPeta);
 });
 
 test("10. tidak ada galat di konsol di semua layar @baru", async ({ page }) => {

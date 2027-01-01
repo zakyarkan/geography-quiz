@@ -4,13 +4,14 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, interactive-widget=resizes-content">
 <title>World Geography Quiz</title>
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Rubik:wght@400;500;600;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="style.css">
+<meta name="description" content="Name 197 countries and 252 territories from memory: on the map, by flag, by capital and by shape.">
+<link rel="preload" href="fonts/archivo.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="css/token.css">
+<link rel="stylesheet" href="css/ui.css">
 <link rel="preload" href="data/entities.json" as="fetch" crossorigin>
 <link rel="manifest" href="manifest.webmanifest">
-<meta name="theme-color" content="#11538f">
+<meta name="theme-color" media="(prefers-color-scheme: light)" content="#f6f6f4">
+<meta name="theme-color" media="(prefers-color-scheme: dark)" content="#131517">
 <link rel="icon" type="image/png" href="icon-192.png">
 <link rel="apple-touch-icon" href="icon-192.png">
 <script>
@@ -22,114 +23,139 @@
 <span id="cprobe" hidden></span>
 
 <main id="menu">
-  <div class="hero">
-    <div class="hero-in">
+  <div class="buka">
+    <header class="judul">
       <h1>World Geography Quiz</h1>
-      <p>JetPunk-style practice: name places on the map, free typing, find on the map, flags, capitals and country shapes. Correct answers turn green, wrong ones red, and unanswered ones stay yellow.</p>
-      <div class="banner"><canvas id="bannerCv" aria-label="World map" role="img"></canvas></div>
+      <p>Name 197 countries and 252 territories from memory, on a map that fills in as you go.</p>
+      <a class="btn pri utama" id="utama" href="#a-map">Name the countries</a>
+    </header>
+
+    <div class="bola">
+      <a id="globe" href="#a-learn" aria-label="Your globe. Open it to explore the countries"><canvas id="bannerCv" hidden></canvas></a>
+      <p id="globeKet"></p>
     </div>
+
+    <section class="modes" id="modes" aria-label="Quizzes">
+      <div class="tabs" role="tablist" aria-label="Choose a section">
+        <button type="button" role="tab" id="tabA" data-tab="A" aria-controls="secA">Countries</button>
+        <button type="button" role="tab" id="tabB" data-tab="B" aria-controls="secB">Territories</button>
+        <button type="button" role="tab" id="tabL" data-tab="L" aria-controls="secL">Learn</button>
+      </div>
+      <div role="tabpanel" id="secA" aria-labelledby="tabA">
+        <p class="sub" id="subA"></p>
+        <div class="chips" id="chipsA" role="group" aria-label="Filter countries by region"></div>
+        <div class="cards" id="cardsA"></div>
+      </div>
+      <div role="tabpanel" id="secB" aria-labelledby="tabB" hidden>
+        <p class="sub" id="subB"></p>
+        <div class="chips" id="chipsB" role="group" aria-label="Filter territories by region"></div>
+        <div class="cards" id="cardsB"></div>
+      </div>
+      <div role="tabpanel" id="secL" aria-labelledby="tabL" hidden>
+        <p class="sub">Explore the map with no score and no timer. Select any place to see its flag, capital and status.</p>
+        <div class="cards" id="cardsL"></div>
+      </div>
+    </section>
   </div>
-  <div class="wrap">
-    <section class="sec">
-      <h2><b>i</b> Learn</h2>
-      <p class="sub">Explore the map without a quiz: click a country or territory to see its flag, name and capital.</p>
-      <div class="cards" id="cardsL"></div>
-    </section>
-    <section class="sec">
-      <h2><b>A</b> Countries</h2>
-      <p class="sub" id="subA"></p>
-      <div class="chips" id="chipsA" role="group" aria-label="Section A continent filter"></div>
-      <div class="cards" id="cardsA"></div>
-    </section>
-    <section class="sec">
-      <h2><b>B</b> Territories</h2>
-      <p class="sub" id="subB"></p>
-      <div class="chips" id="chipsB" role="group" aria-label="Section B continent filter"></div>
-      <div class="cards" id="cardsB"></div>
-    </section>
-    <section class="sec" id="statSec">
-      <h2><b>%</b> Most missed</h2>
-      <p class="sub">The questions you get wrong or skip most often, across every quiz you have played.</p>
+
+  <div class="lanjut">
+    <section id="statSec">
+      <h2>Most missed</h2>
+      <p class="sub">The questions you get wrong or skip most often.</p>
       <div class="stbar" id="stBar">
-        <select class="sel" id="stSel" aria-label="Choose a quiz mode"></select>
-        <button class="btn pri" type="button" id="stPlay">Practice these</button>
-        <button class="btn" type="button" id="stReset">Clear</button>
+        <select class="pilih" id="stSel" aria-label="Choose a quiz mode"></select>
+        <button class="btn" type="button" id="stPlay">Practice these</button>
+        <button class="btn polos" type="button" id="stReset">Clear</button>
       </div>
       <ol class="stlist" id="stList"></ol>
     </section>
-    <section class="sec" id="sySec">
-      <h2><b>⇄</b> Sync phone &amp; PC</h2>
+    <section id="sySec">
+      <h2>Sync phone and PC</h2>
+      <p class="systat"><span class="sydot wait" id="syDot" aria-hidden="true"></span><span id="syTxt" role="status">Checking…</span></p>
       <p class="sub" id="sySub"></p>
-      <div class="systat"><span class="sydot wait" id="syDot" aria-hidden="true"></span><span id="syTxt" role="status">Checking…</span></div>
       <div class="stbar">
         <button class="btn" type="button" id="syCopy">Copy progress code</button>
         <button class="btn" type="button" id="syPaste">Paste code</button>
-        <button class="btn" type="button" id="syDl" hidden>Download progress file</button>
-        <label class="btn" id="syUp" hidden>Load progress file<input type="file" id="syFile" accept=".json,.txt,application/json,text/plain" hidden></label>
+        <button class="btn polos" type="button" id="syDl" hidden>Download progress file</button>
+        <label class="btn polos" id="syUp" hidden>Load progress file<input type="file" id="syFile" accept=".json,.txt,application/json,text/plain"></label>
       </div>
     </section>
-    <p class="foot">Map: Miller projection, Natural Earth 1:10m borders (admin-0 and admin-1) plus geoBoundaries for a few small areas, with Crimea shown as part of Ukraine, the Golan Heights as part of Syria and East Jerusalem as part of Palestine. Some territory, people and movement areas are approximate. Flags: svg-country-flags, flag-icons, region-flags and images from the JetPunk territory flag quizzes (section B). Capitals as of November 2026 — e.g. Equatorial Guinea’s capital is now Ciudad de la Paz. Progress, best scores and statistics are saved in each device’s browser.</p>
   </div>
+
+  <details class="tentang">
+    <summary>About the map, flags and data</summary>
+    <p class="foot">Map: Miller projection, Natural Earth 1:10m borders (admin-0 and admin-1) plus geoBoundaries for a few small areas, with Crimea shown as part of Ukraine, the Golan Heights as part of Syria and East Jerusalem as part of Palestine. Some territory, people and movement areas are approximate. Flags: svg-country-flags, flag-icons, region-flags and images from the JetPunk territory flag quizzes (section B). Capitals as of November 2026, e.g. Equatorial Guinea’s capital is now Ciudad de la Paz. Progress, best scores and statistics are saved in each device’s browser.</p>
+  </details>
 </main>
 
 <header class="top" id="top" hidden>
-  <button class="btn ico ghost" id="backBtn" aria-label="Back to menu">
-    <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg>
-  </button>
-  <div class="tt" id="qTitle"></div>
-  <div class="stat">
-    <span class="pill sc" id="qScore">0/0</span>
-    <span class="pill" id="qTime">0:00</span>
+  <div class="pulau kiri">
+    <button class="btn ico polos" id="backBtn" type="button" aria-label="Back to menu">
+      <svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12.5 4 6.5 10l6 6"/></svg>
+    </button>
+    <div class="tt" id="qTitle"></div>
   </div>
-  <button class="btn" id="giveBtn" aria-label="Give up"><span aria-hidden="true">⚑</span><span class="giveTxt"> Give up</span></button>
+  <div class="pulau kanan">
+    <div class="stat">
+      <span class="pill sc" id="qScore">0/0</span>
+      <span class="pill" id="qTime">0:00</span>
+    </div>
+    <button class="btn polos" id="giveBtn" type="button" aria-label="Give up">
+      <svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 17.5V3h10l-2.5 3.75L15 10.5H5"/></svg><span class="giveTxt">Give up</span>
+    </button>
+  </div>
 </header>
 
-<section id="vMap" hidden>
+<section id="vMap" aria-label="Map quiz" hidden>
   <div id="board">
     <svg id="mapSvg" xmlns="http://www.w3.org/2000/svg" preserveAspectRatio="xMidYMid meet"></svg>
     <div class="zoom">
-      <button type="button" id="zIn" aria-label="Zoom in">+</button>
-      <button type="button" id="zOut" aria-label="Zoom out">−</button>
-      <button type="button" id="zReset" aria-label="Show the whole map" style="font-size:17px">⟲</button>
+      <button type="button" id="zIn" aria-label="Zoom in"><svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" aria-hidden="true"><path d="M10 4v12M4 10h12"/></svg></button>
+      <button type="button" id="zOut" aria-label="Zoom out"><svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" aria-hidden="true"><path d="M4 10h12"/></svg></button>
+      <button type="button" id="zReset" aria-label="Show the whole map"><svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 3.5H3.5V7M13 3.5h3.5V7M7 16.5H3.5V13M13 16.5h3.5V13"/></svg></button>
     </div>
-    <div class="leg mleg"><span><i style="background:var(--q)"></i>Unanswered</span><span><i style="background:var(--ok)"></i>Correct</span><span><i style="background:var(--no)"></i>Wrong</span></div>
-    <div class="toast" id="toast" hidden></div>
+    <div class="leg mleg"><span><i class="q"></i>Unanswered</span><span><i class="ok"></i>Correct</span><span><i class="no"></i>Wrong</span></div>
+    <div class="toast" id="toast" role="status" hidden></div>
     <div class="lcard" id="lCard" hidden></div>
     <div class="load" id="mLoad">Loading map…</div>
   </div>
   <div class="bar">
     <form id="mForm" autocomplete="off">
-      <div class="prompt" id="mPrompt"></div>
-      <input class="ans" id="mIn" type="text" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" enterkeyhint="go" aria-label="Answer">
-      <button class="btn pri">Answer</button>
-      <button class="btn" type="button" id="mCancel">Cancel</button>
-      <button class="btn" type="button" id="mRand" title="Pick a random unanswered place">Random</button>
-      <button class="btn" type="button" id="mSkip" hidden>Skip</button>
+      <div class="soalan"><div class="tanya">
+        <div class="prompt" id="mPrompt"></div>
+        <div class="fb" id="mFb" aria-live="polite"></div>
+      </div>
+      <div class="aksi">
+        <button class="btn polos" type="button" id="mCancel">Cancel</button>
+        <button class="btn polos" type="button" id="mRand" title="Pick a random unanswered place">Random</button>
+        <button class="btn polos" type="button" id="mSkip" hidden>Skip</button>
+      </div></div>
+      <div class="isian"><input class="ans" id="mIn" type="text" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" enterkeyhint="go" aria-label="Answer">
+      <button class="btn pri">Answer</button></div>
     </form>
-    <div class="fb" id="mFb" aria-live="polite"></div>
     <datalist id="lList"></datalist>
   </div>
 </section>
 
-<section id="vGrid" hidden>
+<section id="vGrid" aria-label="Picture quiz" hidden>
   <div class="stage">
     <div class="stage-in">
       <div class="big" id="gBig"></div>
-      <div>
-        <form id="gForm" autocomplete="off">
+      <form id="gForm" autocomplete="off">
+        <div class="soalan"><div class="tanya">
           <div class="prompt" id="gPrompt"></div>
-          <input class="ans" id="gIn" type="text" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" enterkeyhint="go" aria-label="Answer">
-          <button class="btn pri">Answer</button>
-          <button class="btn" type="button" id="gSkip">Skip</button>
-        </form>
-        <div class="fb" id="gFb" aria-live="polite"></div>
-      </div>
+          <div class="fb" id="gFb" aria-live="polite"></div>
+        </div>
+        <div class="aksi"><button class="btn polos" type="button" id="gSkip">Skip</button></div></div>
+        <div class="isian"><input class="ans" id="gIn" type="text" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" enterkeyhint="go" aria-label="Answer">
+        <button class="btn pri">Answer</button></div>
+      </form>
     </div>
   </div>
   <div class="grid" id="gGrid"><p class="fb info">Loading…</p></div>
 </section>
 
-<div class="modal" id="modal" hidden><div class="dlg" role="dialog" aria-modal="true" id="dlg"></div></div>
+<div class="modal" id="modal" hidden><div class="dlg" role="dialog" aria-modal="true" aria-label="Message" id="dlg"></div></div>
 <div class="tip" id="tip" hidden></div>
 
 <script src="app.js"></script>

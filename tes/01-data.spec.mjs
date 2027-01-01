@@ -29,8 +29,8 @@ test("1. angka kontrol data", () => {
 
 test("1. peta A berisi 1.341 path dan 174 lingkaran", async ({ page }) => {
   await buka(page, "a-type");
-  expect(await page.locator("#board path").count()).toBe(1341);
-  expect(await page.locator("#board circle").count()).toBe(174);
+  expect(await page.locator("#mapSvg path").count()).toBe(1341);
+  expect(await page.locator("#mapSvg circle").count()).toBe(174);
 });
 
 for (const [k, n] of Object.entries(SOAL))
@@ -46,7 +46,7 @@ for (const [k, n] of Object.entries(SOAL))
 for (const [k, n] of [["a-learn", 197], ["b-learn", 252]])
   test(`2. jumlah entitas ${k} = ${n}`, async ({ page }) => {
     await buka(page);
-    await expect(page.locator(`a[href^="#${k}"]`).first()).toContainText(String(n));
+    await expect(page.locator(`.cards a[href="#${k}"]`)).toContainText(String(n));
     await buka(page, k);
     await expect(page.locator("#lList option:not([label])")).toHaveCount(n);
   });

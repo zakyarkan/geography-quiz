@@ -1,5 +1,5 @@
 /* Service worker: agar kuis bisa dipasang sebagai aplikasi dan tetap jalan tanpa internet.
-   - File inti (index.html, style.css, app.js, entities.json) selalu dicek ke server dulu,
+   - File inti (index.html, css/, app.js, entities.json) selalu dicek ke server dulu,
      jadi hasil editanmu langsung terpakai. Cache hanya dipakai saat offline.
    - Data besar (peta, bentuk, bendera) diambil dari cache supaya cepat,
      lalu diperbarui diam-diam di latar belakang.
@@ -9,7 +9,9 @@ const VERSI = "kgd-split-7";
 const INTI = [
   "./",
   "index.html",
-  "style.css",
+  "css/token.css",
+  "css/ui.css",
+  "fonts/archivo.woff2",
   "app.js",
   "manifest.webmanifest",
   "icon-192.png",
@@ -17,8 +19,17 @@ const INTI = [
   "data/entities.json",
 ];
 
+// peta ikut disimpan sejak kunjungan pertama. Biasanya sudah ada di cache browser, jadi tidak diunduh dua kali.
+// Kalau gagal, pemasangan tetap lanjut dan peta disimpan saat dipakai.
+const SEKALIAN = ["data/map.json"];
+
 self.addEventListener("install", (e) => {
-  e.waitUntil(caches.open(VERSI).then((c) => c.addAll(INTI.map((u) => new Request(u, { cache: "reload" })))));
+  e.waitUntil(
+    caches.open(VERSI).then(async (c) => {
+      await c.addAll(INTI.map((u) => new Request(u, { cache: "reload" })));
+      await Promise.all(SEKALIAN.map((u) => c.add(u).catch(() => {})));
+    }),
+  );
   self.skipWaiting();
 });
 

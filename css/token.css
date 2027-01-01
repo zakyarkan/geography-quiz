@@ -1,0 +1,102 @@
+/* =====================================================================
+   WORLD GEOGRAPHY QUIZ: UKURAN DAN WARNA
+   ---------------------------------------------------------------------
+   Yang paling sering diubah ada tepat di bawah ini:
+
+     --skala-huruf     ukuran SEMUA huruf. 1 = normal, 0.9 = 10% lebih kecil,
+                       1.1 = 10% lebih besar.
+     --skala-huruf-hp  pengali tambahan khusus layar HP (lebar 600px ke bawah).
+                       Contoh: 0.92 = huruf di HP 8% lebih kecil lagi.
+   ===================================================================== */
+:root {
+  --skala-huruf: 1;
+  --skala-huruf-hp: 1;
+}
+
+/* ---------------------------------------------------------------------
+   WARNA. Formatnya light-dark(mode terang, mode gelap).
+   Aturannya: antarmuka hanya memakai tinta dan netral. Yang berwarna
+   hanya status kuis (--ok, --no, --sel) dan bendera.
+   Semua kode warna situs ini hanya boleh ada di berkas ini.
+   --------------------------------------------------------------------- */
+:root {
+  color-scheme: light dark;
+
+  /* kertas dan tinta */
+  --bg: light-dark(#f6f6f4, #131517); /* latar halaman. Samakan dengan manifest dan theme-color */
+  --papan: light-dark(#ffffff, #1b1e21); /* panel di atas peta, kotak isian, modal */
+  --ink: light-dark(#1b1e21, #eceeed); /* teks dan tombol utama */
+  --mute: light-dark(#5b6167, #a2a8ad); /* teks pendamping */
+  --line: light-dark(#d9dcdc, #30353a); /* garis tipis */
+  --line-kuat: light-dark(#868c92, #6d747b); /* batas kotak isian dan tombol */
+  --tirai: light-dark(rgb(27 30 33 / 0.45), rgb(0 0 0 / 0.6)); /* gelap di belakang modal */
+
+  /* peta */
+  --sea: light-dark(#e1e5e9, #1a1f24); /* laut */
+  --q: light-dark(#fcfcfb, #515a62); /* BELUM DIJAWAB. Versi kuning lembut: light-dark(#f4dd9a, #9c8648) */
+  --q-tepi: light-dark(#4a5157, #c3cad0); /* lingkaran tempat kecil yang belum dijawab */
+  --bord: light-dark(#8e959b, #1a1f24); /* garis batas antarnegara */
+  --lain: light-dark(#c6ccd1, #2b3238); /* daratan yang tidak ditanyakan */
+  --darat: light-dark(#2b2f33, #59636b); /* daratan di globe yang belum pernah dimainkan */
+  --jala: light-dark(#cdd3d8, #2b3238); /* garis lintang dan bujur di globe */
+
+  /* status kuis */
+  --ok: light-dark(#3fae57, #4bbd66); /* benar */
+  --ok-tepi: light-dark(#ffffff, #1a1f24); /* garis batas di antara tempat yang benar */
+  --no: light-dark(#e1473a, #ee5a4b); /* salah */
+  --no-tepi: light-dark(#6d120b, #4a0f0a); /* garis putus-putus di tempat yang salah */
+  --miss: light-dark(#f2c4be, #6b3a36); /* tidak terjawab saat kuis berakhir */
+  --sel: light-dark(#1f66f0, #5c9aff); /* dipilih */
+  --sel-tepi: light-dark(#ffffff, #ffffff); /* garis tepi tempat yang dipilih */
+
+  /* status kuis sebagai TEKS: lebih gelap/terang supaya kontrasnya cukup */
+  --ok-teks: light-dark(#1b7434, #6fd488);
+  --no-teks: light-dark(#b32c20, #ff9286);
+}
+/* paksa satu mode: <html data-theme="light"> atau "dark" */
+:root[data-theme="light"] {
+  color-scheme: light;
+}
+:root[data-theme="dark"] {
+  color-scheme: dark;
+}
+
+/* ---------------------------------------------------------------------
+   HURUF, JARAK, BENTUK
+   --------------------------------------------------------------------- */
+@font-face {
+  font-family: Archivo;
+  src: url("../fonts/archivo.woff2") format("woff2");
+  font-weight: 400 700;
+  font-display: swap;
+}
+:root {
+  --fs: var(--skala-huruf);
+  --huruf: Archivo, system-ui, -apple-system, "Segoe UI", sans-serif;
+
+  --t-kecil: calc(14px * var(--fs)); /* keterangan */
+  --t-isi: calc(16px * var(--fs)); /* teks biasa */
+  --t-baris: calc(18px * var(--fs)); /* nama mode, kotak jawaban */
+  --t-judul: calc(24px * var(--fs)); /* judul bagian */
+  --t-besar: calc(clamp(40px, 5vw, 72px) * var(--fs)); /* judul situs */
+  --t-skor: calc(clamp(72px, 12vw, 112px) * var(--fs)); /* skor akhir */
+
+  /* jarak: kelipatan 4 */
+  --j1: 4px;
+  --j2: 8px;
+  --j3: 12px;
+  --j4: 16px;
+  --j5: 24px;
+  --j6: 32px;
+  --j7: 48px;
+  --j8: 80px;
+
+  --tepi: clamp(16px, 5vw, 80px); /* jarak isi ke tepi layar */
+  --sudut: 4px; /* satu-satunya lengkung sudut */
+  --sentuh: 44px; /* ukuran sentuh paling kecil */
+}
+@media (max-width: 600px) {
+  :root {
+    --fs: calc(var(--skala-huruf) * var(--skala-huruf-hp));
+  }
+}
