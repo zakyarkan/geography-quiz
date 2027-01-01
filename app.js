@@ -563,7 +563,8 @@
     return res;
   }
   function renderMenu() {
-    const fokus = document.activeElement && document.activeElement.closest(".chip");
+    const fokus = document.activeElement && document.activeElement.closest(".chip"),
+      kartu = document.activeElement && document.activeElement.closest(".card");
     for (const sec of ["A", "B"]) {
       const pool = E.filter((e) => inSec(e, sec));
       const regs = REG.filter(([r]) => r === "all" || pool.some((e) => e.r === r));
@@ -597,6 +598,8 @@
         return `<a class="card" href="#${k}">${ICONS.learn}<div><h3>${m.t}</h3><p>${m.sec === "A" ? "Flag, capital and region of each one" : "Flag, capital, region and status of each one"}</p></div><div class="meta"><span><strong>${n}</strong> ${m.sec === "A" ? "countries" : "territories"}</span></div></a>`;
       })
       .join("");
+    const kartuBaru = kartu && $(`.card[href="${kartu.getAttribute("href")}"]`);
+    if (kartuBaru) kartuBaru.focus({ preventScroll: true }); // daftarnya digambar ulang, fokusnya tetap
     $("#subA").textContent = "All UN members, plus Vatican City, Palestine, Taiwan and Kosovo.";
     $("#subB").textContent = "Dependencies, autonomous regions, peoples, separatist movements and remote islands.";
     renderTabs();
@@ -1328,15 +1331,34 @@
     <footer><button class="btn" data-act="menu">Menu</button><button class="btn" data-act="close">View ${Q.m.kind === "map" ? "map" : "answers"}</button><button class="btn pri" data-act="again">Play again</button></footer>`);
   }
   let PENDING = null;
+  let ASAL = null; // elemen yang fokus sebelum dialog dibuka
   function modal(html) {
+    if ($("#modal").hidden) ASAL = document.activeElement;
     $("#dlg").innerHTML = html;
+    $("#dlg").setAttribute("aria-label", $("#dlg h2").textContent);
     $("#modal").hidden = false;
-    const b = $("#dlg .pri") || $("#dlg button");
+    const b = $("#dlg .pri") || $("#dlg button"),
+      l = $("#dlg .lst");
+    if (l && l.scrollHeight > l.clientHeight) l.tabIndex = 0; // daftar panjang bisa digulir lewat keyboard
     if (b) b.focus();
   }
   function closeModal() {
+    if ($("#modal").hidden) return;
     $("#modal").hidden = true;
+    // di layar sentuh, kotak isian tidak difokuskan lagi supaya keyboard tidak muncul sendiri
+    if (ASAL && !(coarse && ASAL.matches("input, textarea"))) ASAL.focus({ preventScroll: true });
+    ASAL = null;
   }
+  // Tab berputar di dalam dialog selama dialognya terbuka
+  addEventListener("keydown", (e) => {
+    if (e.key !== "Tab" || $("#modal").hidden) return;
+    const isi = [...$("#dlg").querySelectorAll('button, textarea, [tabindex="0"]')],
+      kini = isi.indexOf(document.activeElement);
+    if (kini < 0 || kini === (e.shiftKey ? 0 : isi.length - 1)) {
+      e.preventDefault();
+      isi[e.shiftKey ? isi.length - 1 : 0].focus();
+    }
+  });
   $("#modal").addEventListener("click", (e) => {
     const a = e.target.closest("[data-act]");
     if (!a) {

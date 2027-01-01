@@ -99,7 +99,8 @@ for (const sec of ["A", "B"])
     console.log(`Learn ${sec}: ${kartu.length} kartu, ${kartu.filter((k) => k.gambar).length} bendera, ${kartu.filter((k) => k.dd.Capital === "None").length} tanpa ibu kota, ${kartu.filter((k) => k.dd.Note).length} catatan, ${kartu.filter((k) => !k.digambar).length} tidak digambar`);
   });
 
-/* ---------- bagian 1: app.js, yang dilarang diubah harus sama persis dengan versi lama ---------- */
+/* ---------- bagian 1: app.js, yang dilarang diubah harus sama persis dengan versi lama ----------
+   modal() dan closeModal() tidak ada di daftar: pemilik situs mengizinkan keduanya diubah untuk fokus keyboard. */
 test("logika kuis, simpanan, kamera, dan gestur tidak berubah", () => {
   const lama = execFileSync("git", ["show", "8d26804:app.js"], { cwd: AKAR, encoding: "utf8", maxBuffer: 1e7 }),
     baru = readFileSync(resolve(AKAR, "app.js"), "utf8");
@@ -108,7 +109,7 @@ test("logika kuis, simpanan, kamera, dan gestur tidak berubah", () => {
     SYNCK slot bestKey saveKey packJSON toCode fromText stat topWrong counts
     dims base viewOf clampCam wrapX commit preview zoomAt regionHome homeView inView bbOf focusEnt zbtn
     startPinch endPtr entAt tapAt hover paint flash select autoOn centerOf autoGo autoStart deselect freeCheck prefixPending nextClick clickAnswer
-    startMap startGrid nextOpen newQuiz startTimer stopTimer updScore modal closeModal learnFind learnGo learnSearch learnShow begin start route`.split(/\s+/);
+    startMap startGrid nextOpen newQuiz startTimer stopTimer updScore learnFind learnGo learnSearch learnShow begin start route`.split(/\s+/);
   for (const n of daftar_) {
     expect(ambil(lama, n), n + " ada di versi lama").toBeTruthy();
     expect(ambil(baru, n), n).toBe(ambil(lama, n));

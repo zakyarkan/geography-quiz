@@ -106,8 +106,6 @@ npx playwright install chromium
 npm run tes
 ```
 
-One test is expected to fail for now. `docs/QA.md` explains why.
-
 ## Updating the site
 
 1. Edit or replace the files and push them to this repository (or use *Add file → Upload files* on GitHub).

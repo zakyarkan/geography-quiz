@@ -160,6 +160,94 @@ test("9. modal: fokus masuk, terkurung, Esc menutup, fokus kembali @baru", async
   await page.keyboard.press("Escape");
   await expect(page.locator("#modal")).toBeHidden();
   expect(await page.evaluate(() => document.activeElement.id)).toBe("giveBtn");
+  // setelah ditutup, Tab kembali biasa: keluar dari tombol asalnya
+  await page.keyboard.press("Tab");
+  expect(await page.evaluate(() => document.activeElement.id)).not.toBe("giveBtn");
+});
+
+const diDlg = (page) =>
+  page.evaluate(() => {
+    const e = document.activeElement;
+    return e.closest("#dlg") ? e.dataset.act || e.id || e.className : "DI LUAR: " + (e.id || e.tagName);
+  });
+test("9. modal: Tab berputar dua arah, juga setelah tulisannya diklik @baru", async ({ page }) => {
+  await buka(page, "a-type");
+  await page.locator("#mIn").fill("Japan");
+  await page.keyboard.press("Enter");
+  await page.locator("#giveBtn").click();
+  await expect(page.getByRole("dialog", { name: "Give up now?" })).toBeVisible();
+  await page.keyboard.press("Enter");
+  await expect(page.getByRole("dialog", { name: "Gave up" })).toBeVisible();
+  // daftar 196 negara yang terlewat bisa dicapai dan digulir tanpa mouse
+  const urut = [await diDlg(page)];
+  for (let i = 0; i < 4; i++) {
+    await page.keyboard.press("Tab");
+    urut.push(await diDlg(page));
+  }
+  expect(urut).toEqual(["again", "lst", "menu", "close", "again"]);
+  for (let i = 0; i < 3; i++) await page.keyboard.press("Shift+Tab");
+  expect(await diDlg(page)).toBe("lst");
+  await page.keyboard.press("End");
+  await expect.poll(() => page.evaluate(() => document.querySelector("#dlg .lst").scrollTop)).toBeGreaterThan(500);
+  await page.keyboard.press("Shift+Tab");
+  expect(await diDlg(page)).toBe("again");
+  await page.locator("#dlg h2").click();
+  await page.keyboard.press("Tab");
+  expect(await diDlg(page)).toBe("lst");
+});
+
+test("9. modal: fokus kembali ke kartu, tombol, dan kotak isian asalnya @baru", async ({ page }) => {
+  const kini = () => page.evaluate(() => document.activeElement.id || document.activeElement.getAttribute("href") || document.activeElement.tagName);
+  await buka(page, "a-type@sa");
+  for (const n of ["Brazil", "Peru"]) {
+    await page.locator("#mIn").fill(n);
+    await page.keyboard.press("Enter");
+  }
+  await page.locator("#backBtn").click();
+  // dialog Resume: menu digambar ulang saat dibuka dan saat ditutup
+  await page.locator('.chip[data-sec="A"][data-r="sa"]').click();
+  await page.locator('#cardsA .card[href="#a-type@sa"]').focus();
+  await page.keyboard.press("Enter");
+  await expect(page.getByRole("dialog", { name: "Resume quiz?" })).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(page).toHaveURL(/#$|\/$/);
+  await expect.poll(kini).toBe("#a-type@sa");
+  // dialog yang digantikan dialog lain: kembali ke tombol yang pertama
+  await page.evaluate(() => (document.querySelector("#sySec").open = true));
+  await page.locator("#syPaste").focus();
+  await page.keyboard.press("Enter");
+  await expect(page.locator("#syIn")).toBeFocused();
+  await page.keyboard.press("Shift+Tab");
+  expect(await diDlg(page)).toBe("syDoImport");
+  await page.keyboard.press("Escape");
+  expect(await kini()).toBe("syPaste");
+  // kuis selesai dari kotak jawaban
+  await page.goto("/#a-type@sa");
+  await page.locator('[data-act="resume"]').click();
+  await expect(page.locator("#mIn")).toBeFocused();
+  for (const n of ["Argentina", "Bolivia", "Chile", "Colombia", "Ecuador", "Guyana", "Paraguay", "Suriname", "Uruguay", "Venezuela"]) {
+    await page.locator("#mIn").fill(n);
+    await page.keyboard.press("Enter");
+  }
+  await expect(page.getByRole("dialog", { name: "Finished!" })).toBeVisible();
+  await page.locator('#dlg [data-act="close"]').click();
+  expect(await kini()).toBe("mIn");
+});
+
+test("9. modal di HP: keyboard tidak muncul sendiri setelah dialog ditutup @baru", async ({ browser, baseURL }) => {
+  const ctx = await browser.newContext({ baseURL, viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, serviceWorkers: "block" }),
+    page = await ctx.newPage();
+  await buka(page, "a-type@sa");
+  await page.locator("#mIn").tap();
+  for (const n of ["Argentina", "Bolivia", "Brazil", "Chile", "Colombia", "Ecuador", "Guyana", "Paraguay", "Peru", "Suriname", "Uruguay", "Venezuela"]) {
+    await page.locator("#mIn").fill(n);
+    await page.keyboard.press("Enter");
+  }
+  await page.locator('#dlg [data-act="close"]').tap();
+  await expect(page.locator("#modal")).toBeHidden();
+  await page.waitForTimeout(300);
+  expect(await page.evaluate(() => document.activeElement.matches("input, textarea"))).toBe(false);
+  await ctx.close();
 });
 
 /* ---------- 10. performa ---------- */

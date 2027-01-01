@@ -1246,6 +1246,9 @@ body.learnmode .fb.ok {
   padding: 0 var(--j5);
   border-top: 1px solid var(--line);
 }
+.dlg .lst:focus-visible {
+  outline-offset: -2px; /* di dalam tepinya, karena dialognya memotong yang di luar */
+}
 .dlg .lst h3 {
   margin: var(--j4) 0 var(--j1);
   font-size: var(--t-isi);
