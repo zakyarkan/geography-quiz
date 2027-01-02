@@ -11,13 +11,11 @@ test("1. berkas data dan CNAME tidak berubah dari versi lama, kecuali nama lain 
     .split("\n")
     .filter((x) => x && x !== "data/extra.json" && x !== "data/entities.json");
   expect(beda).toEqual([]);
-  // di entities.json hanya daftar "al" yang boleh bertambah, dan tidak ada nama lama yang hilang.
-  // Tanda "!" di depan nama boleh ditambahkan: artinya nama itu sah walaupun dipakai tempat lain juga.
+  // di entities.json hanya daftar "al" yang boleh bertambah, dan tidak ada nama lama yang hilang
   const lama = JSON.parse(execFileSync("git", ["show", "8d26804:data/entities.json"], { cwd: AKAR, encoding: "utf8", maxBuffer: 1e7 })),
     tanpaAl = (x) => x.map(({ al, ...sisa }) => sisa);
   expect(tanpaAl(E)).toEqual(tanpaAl(lama));
-  const polos = (al) => al.map((a) => a.replace(/^!/, ""));
-  E.forEach((e, i) => expect(polos(e.al).slice(0, lama[i].al.length), e.n).toEqual(polos(lama[i].al)));
+  E.forEach((e, i) => expect(e.al.slice(0, lama[i].al.length), e.n).toEqual(lama[i].al));
 });
 
 test("3. setiap nama lain diterima, hanya untuk satu tempat, dan tidak memperlambat nama yang benar", () => {
@@ -45,8 +43,9 @@ test("3. setiap nama lain diterima, hanya untuk satu tempat, dan tidak memperlam
     for (const x of [s, s.replace(/^Saint/, "St")]) if (!sets[e.c].has(norm(x))) masalah.push(`${e.n}: "${x}" tanpa spasi ditolak`);
   }
   expect(masalah).toEqual([]);
-  // satu-satunya nama yang sengaja berarti dua negara
-  expect([...owner].filter(([, c]) => [...c].filter((x) => bagianA(byC[x])).length > 1).map(([n, c]) => n + ":" + [...c])).toEqual(["kongo:CG,CD", "congo:CG,CD"]);
+  // tidak ada nama yang berarti dua negara. "Congo" saja berarti Republic of the Congo.
+  expect([...owner].filter(([, c]) => [...c].filter((x) => bagianA(byC[x])).length > 1).map(([n, c]) => n + ":" + [...c])).toEqual([]);
+  for (const [n, c] of Object.entries({ congo: "CG", kongo: "CG", drcongo: "CD", drc: "CD", congodr: "CD" })) expect([...owner.get(n)], n).toEqual([c]);
 });
 
 test("1. angka kontrol data", () => {
@@ -146,9 +145,11 @@ test("logika kuis, simpanan, kamera, dan gestur tidak berubah", () => {
     dims base viewOf clampCam wrapX commit preview zoomAt regionHome homeView inView bbOf focusEnt zbtn
     startPinch endPtr entAt tapAt hover paint flash select autoOn centerOf autoGo autoStart deselect freeCheck prefixPending nextClick clickAnswer
     startMap startGrid nextOpen newQuiz startTimer stopTimer updScore learnFind learnGo learnSearch learnShow begin start route`.split(/\s+/);
+  // satu perbedaan yang diminta: di Free typing, tempat yang baru dijawab langsung hijau tanpa garis tebal sesaat
+  const harap = (n) => (n === "freeCheck" ? ambil(lama, n).replace('flash(c, "ok hint", 1900);', "paint(c);") : ambil(lama, n));
   for (const n of daftar_) {
     expect(ambil(lama, n), n + " ada di versi lama").toBeTruthy();
-    expect(ambil(baru, n), n).toBe(ambil(lama, n));
+    expect(ambil(baru, n), n).toBe(harap(n));
   }
   // penangan gestur di peta: dari "pointer gestures" sampai tombol zoom
   const gestur = (s) => s.slice(s.indexOf("  // pointer gestures"), s.indexOf("  function entAt("));

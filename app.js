@@ -2031,7 +2031,7 @@
       Q.st[c] = "ok";
       Q.typed[c] = inp.value.trim();
       stat(c, true);
-      flash(c, "ok hint", 1900);
+      paint(c);
     }
     inp.value = "";
     feedback(

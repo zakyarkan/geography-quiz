@@ -1,5 +1,5 @@
 import { test, expect } from "@playwright/test";
-import { E, bagianA, byC, buka, daftar, jarak, pencocok, terpilih, titikDi, pantauGalat } from "./bantu.mjs";
+import { E, MAP, bagianA, byC, buka, daftar, jarak, pencocok, terpilih, titikDi, pantauGalat } from "./bantu.mjs";
 
 const jawab = async (page, teks, kotak = "#mIn") => {
   await page.locator(kotak).fill(teks);
@@ -64,23 +64,38 @@ test("3. Free typing: singkatan dan salah eja umum langsung diterima tanpa Enter
   }
 });
 
-test("3. Congo berarti dua negara: sekali ketik untuk keduanya @baru", async ({ page }) => {
-  await buka(page, "a-type@af");
-  await page.locator("#mIn").pressSequentially("congo");
-  await expect(page.locator("#qScore")).toHaveText("2/54");
-  await expect(page.locator("#mFb")).toContainText("Republic of the Congo, Democratic Republic of the Congo");
-  await jawab(page, "Congo");
-  await expect(page.locator("#mFb")).toContainText("Already answered");
-  // di kuis peta, "Congo" benar untuk yang mana pun yang sedang ditanyakan
+for (const urut of [["Congo", "DR Congo"], ["dr congo", "congo"], ["DRC", "Congo"]])
+  test(`3. Congo dan DR Congo dibedakan: ${urut.join(" lalu ")} @baru`, async ({ page }) => {
+    await buka(page, "a-type@af");
+    for (const [i, t] of urut.entries()) {
+      await page.locator("#mIn").pressSequentially(t);
+      await expect(page.locator("#mFb"), t).toHaveText(/d/i.test(t) ? /^✓ Democratic Republic of the Congo/ : /^✓ Republic of the Congo/);
+      await expect(page.locator("#qScore"), t).toHaveText(`${i + 1}/54`);
+      await expect(page.locator("#mIn"), t).toHaveValue("");
+    }
+  });
+
+test("3. kuis peta: Congo hanya benar untuk Republic of the Congo @baru", async ({ page }) => {
   await buka(page, "a-map@af");
-  let n = 0;
-  for (let i = 0; i < 54 && n < 2; i++) {
+  const hasil = {};
+  for (let i = 0; i < 54 && Object.keys(hasil).length < 2; i++) {
     const c = await terpilih(page, "A");
     await jawab(page, /^C[GD]$/.test(c) ? "Congo" : byC[c].n);
-    await expect(page.locator("#mFb"), byC[c].n).toHaveClass(/ok/);
-    if (/^C[GD]$/.test(c)) n++;
+    if (/^C[GD]$/.test(c)) hasil[c] = /ok/.test(await page.locator("#mFb").getAttribute("class"));
   }
-  expect(n).toBe(2);
+  expect(hasil).toEqual({ CG: true, CD: false });
+});
+
+test("Free typing: yang baru dijawab langsung hijau, tanpa garis tebal sesaat @baru", async ({ page }) => {
+  await buka(page, "a-type");
+  const gaya = (c) => page.evaluate((us) => us.map((i) => { const e = document.querySelector(`#mapSvg path[data-u="${i}"]`), g = getComputedStyle(e); return [e.getAttribute("class"), g.strokeWidth, g.stroke].join(" "); }), MAP.units.flatMap((u, i) => (u[1] === c ? [i] : [])));
+  for (const c of ["BR", "MY"]) {
+    await jawab(page, byC[c].n);
+    const seketika = await gaya(c);
+    expect(seketika.join(), c).not.toMatch(/hint/);
+    await page.waitForTimeout(2100);
+    expect(await gaya(c), c).toEqual(seketika);
+  }
 });
 
 test("3. nama pendek dan tanpa spasi diterima @baru", async ({ page }) => {
