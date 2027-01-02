@@ -76,9 +76,27 @@ export function jarak(a, b) {
   return dx * dx + (p[1] - q[1]) ** 2;
 }
 
-/* cari satu titik layar yang tepat mengenai tempat c (path, bukan lingkaran) */
-export const titikDi = (page, c, sec) =>
+/* tunggu sampai peta berhenti bergerak: letaknya sama selama 200 ms */
+const petaDiam = (page) =>
   page.evaluate(
+    () =>
+      new Promise((selesai) => {
+        const svg = document.querySelector("#mapSvg"),
+          letak = () => svg.getAttribute("viewBox") + svg.style.transform;
+        let lalu = letak(),
+          sejak = performance.now();
+        const lihat = (t) => {
+          if (letak() !== lalu) (lalu = letak()), (sejak = t);
+          t - sejak > 200 ? selesai() : requestAnimationFrame(lihat);
+        };
+        requestAnimationFrame(lihat);
+      }),
+  );
+
+/* cari satu titik layar yang tepat mengenai tempat c (path, bukan lingkaran) */
+export const titikDi = async (page, c, sec) => {
+  await petaDiam(page);
+  return page.evaluate(
     ([us]) => {
       const r = document.querySelector("#board").getBoundingClientRect(),
         mau = new Set(us);
@@ -91,6 +109,7 @@ export const titikDi = (page, c, sec) =>
     },
     [MAP.units.flatMap((u, i) => (u[sec === "A" ? 1 : 2] === c ? [i] : []))],
   );
+};
 
 /* kumpulkan galat konsol; permintaan huruf Google di versi lama diabaikan */
 export function pantauGalat(page) {

@@ -2,7 +2,7 @@ import { test, expect } from "@playwright/test";
 import { execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
-import { AKAR, E, MAP, FLAGS, SHAPES, SOAL, bagianA, buka, daftar, pencocok } from "./bantu.mjs";
+import { AKAR, byC, E, MAP, FLAGS, SHAPES, SOAL, bagianA, buka, daftar, pencocok } from "./bantu.mjs";
 
 const hitung = (f) => E.filter(f).length;
 
@@ -11,11 +11,13 @@ test("1. berkas data dan CNAME tidak berubah dari versi lama, kecuali nama lain 
     .split("\n")
     .filter((x) => x && x !== "data/extra.json" && x !== "data/entities.json");
   expect(beda).toEqual([]);
-  // di entities.json hanya daftar "al" yang boleh bertambah, dan tidak ada nama lama yang hilang
+  // di entities.json hanya daftar "al" yang boleh bertambah, dan tidak ada nama lama yang hilang.
+  // Tanda "!" di depan nama boleh ditambahkan: artinya nama itu sah walaupun dipakai tempat lain juga.
   const lama = JSON.parse(execFileSync("git", ["show", "8d26804:data/entities.json"], { cwd: AKAR, encoding: "utf8", maxBuffer: 1e7 })),
     tanpaAl = (x) => x.map(({ al, ...sisa }) => sisa);
   expect(tanpaAl(E)).toEqual(tanpaAl(lama));
-  E.forEach((e, i) => expect(e.al.slice(0, lama[i].al.length), e.n).toEqual(lama[i].al));
+  const polos = (al) => al.map((a) => a.replace(/^!/, ""));
+  E.forEach((e, i) => expect(polos(e.al).slice(0, lama[i].al.length), e.n).toEqual(polos(lama[i].al)));
 });
 
 test("3. setiap nama lain diterima, hanya untuk satu tempat, dan tidak memperlambat nama yang benar", () => {
@@ -29,14 +31,22 @@ test("3. setiap nama lain diterima, hanya untuk satu tempat, dan tidak memperlam
       if (e.al.indexOf(a) !== e.al.lastIndexOf(a)) masalah.push(`${e.n}: "${a}" tertulis dua kali`);
     }
   /* Free typing menunggu 0,9 detik kalau yang diketik masih bisa jadi awalan nama lain.
-     Nama resmi yang dulu langsung diterima harus tetap langsung diterima. */
-  const TUNGGU = new Set("BY BN DM FI GN NE PL RU WS SD US".split(" ")); // yang sejak dulu memang menunggu
+     Nama resmi yang dulu langsung diterima harus tetap langsung diterima. Kecuali tiga yang terakhir:
+     "marshallislands", "solomonislands", dan "vaticancity" tanpa spasi lebih baik diterima daripada dinilai salah. */
+  const TUNGGU = new Set("BY BN DM FI GN NE PL RU WS SD US MH SB VA".split(" "));
   for (const e of E.filter(bagianA)) {
     const n = norm(e.n),
       lanjut = E.filter(bagianA).flatMap((x) => [...sets[x.c]]).filter((m) => m.length > n.length && m.startsWith(n));
     if (lanjut.length && !TUNGGU.has(e.c)) masalah.push(`"${e.n}" jadi tertunda karena ${lanjut}`);
   }
+  // nama resmi boleh ditulis tanpa spasi, juga "Saint" dan "St"
+  for (const e of E.filter(bagianA)) {
+    const s = e.n.replace(/[\s-]+/g, "");
+    for (const x of [s, s.replace(/^Saint/, "St")]) if (!sets[e.c].has(norm(x))) masalah.push(`${e.n}: "${x}" tanpa spasi ditolak`);
+  }
   expect(masalah).toEqual([]);
+  // satu-satunya nama yang sengaja berarti dua negara
+  expect([...owner].filter(([, c]) => [...c].filter((x) => bagianA(byC[x])).length > 1).map(([n, c]) => n + ":" + [...c])).toEqual(["kongo:CG,CD", "congo:CG,CD"]);
 });
 
 test("1. angka kontrol data", () => {

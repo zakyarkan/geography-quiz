@@ -64,6 +64,40 @@ test("3. Free typing: singkatan dan salah eja umum langsung diterima tanpa Enter
   }
 });
 
+test("3. Congo berarti dua negara: sekali ketik untuk keduanya @baru", async ({ page }) => {
+  await buka(page, "a-type@af");
+  await page.locator("#mIn").pressSequentially("congo");
+  await expect(page.locator("#qScore")).toHaveText("2/54");
+  await expect(page.locator("#mFb")).toContainText("Republic of the Congo, Democratic Republic of the Congo");
+  await jawab(page, "Congo");
+  await expect(page.locator("#mFb")).toContainText("Already answered");
+  // di kuis peta, "Congo" benar untuk yang mana pun yang sedang ditanyakan
+  await buka(page, "a-map@af");
+  let n = 0;
+  for (let i = 0; i < 54 && n < 2; i++) {
+    const c = await terpilih(page, "A");
+    await jawab(page, /^C[GD]$/.test(c) ? "Congo" : byC[c].n);
+    await expect(page.locator("#mFb"), byC[c].n).toHaveClass(/ok/);
+    if (/^C[GD]$/.test(c)) n++;
+  }
+  expect(n).toBe(2);
+});
+
+test("3. nama pendek dan tanpa spasi diterima @baru", async ({ page }) => {
+  await buka(page, "a-type");
+  const kata = {
+    saintkitts: "KN", stlucia: "LC", "St. Vincent": "VC", czechia: "CZ", bosniaandherzegovina: "BA", costarica: "CR", elsalvador: "SV", trinidad: "TT", guineabissau: "GW",
+    ceylon: "LK", macedonia: "MK", kazakstan: "KZ", kyrgystan: "KG", moroco: "MA", philipines: "PH", azerbijan: "AZ", vaticancity: "VA", solomonislands: "SB",
+  };
+  let n = 0;
+  for (const [k, c] of Object.entries(kata)) {
+    await page.locator("#mIn").pressSequentially(k);
+    await expect(page.locator("#mFb"), k).toContainText(byC[c].n);
+    await expect(page.locator("#qScore"), k).toHaveText(`${++n}/197`);
+    await expect(page.locator("#mIn"), k).toHaveValue("");
+  }
+});
+
 test("3. Free typing: satu tambahan dari setiap negara diterima @baru", async ({ page }) => {
   await buka(page, "a-type");
   let n = 0;
