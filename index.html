@@ -27,7 +27,10 @@
     <header class="judul">
       <h1>World Geography Quiz</h1>
       <p>Name 197 countries and 252 territories from memory, on a map that fills in as you go.</p>
-      <a class="btn pri utama" id="utama" href="#a-map">Name the countries</a>
+      <div class="mulai">
+        <a class="btn pri utama" id="utama" href="#a-map">Name the countries</a>
+        <button class="btn polos" type="button" id="setBtn" aria-haspopup="dialog"><svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" aria-hidden="true"><path d="M3 6h6.5M14.5 6H17M3 14h2.5M10.5 14H17"/><circle cx="12" cy="6" r="2.5"/><circle cx="8" cy="14" r="2.5"/></svg>Settings</button>
+      </div>
       <p class="sub" id="luring" role="status" hidden><b>You’re offline.</b> Map quizzes still work. Flags and shapes work if you’ve opened them before.</p>
     </header>
 
@@ -72,21 +75,21 @@
       <ol class="stlist" id="stList"></ol>
     </section>
     <section id="sySec">
-      <h2>Sync phone and PC</h2>
-      <p class="systat"><span class="sydot wait" id="syDot" aria-hidden="true"></span><span id="syTxt" role="status">Checking…</span></p>
-      <p class="sub" id="sySub"></p>
+      <h2>Move progress by code</h2>
+      <p class="systat"><span class="sydot wait" aria-hidden="true"></span><span role="status">Checking…</span></p>
+      <p class="sub">Copy the code (or download the file) here and paste it on your other phone or PC. Data is merged: the best scores and the most recent records are kept. To sync automatically, sign in with Google under Settings.</p>
       <div class="stbar">
         <button class="btn" type="button" id="syCopy">Copy progress code</button>
         <button class="btn" type="button" id="syPaste">Paste code</button>
-        <button class="btn polos" type="button" id="syDl" hidden>Download progress file</button>
-        <label class="btn polos" id="syUp" hidden>Load progress file<input type="file" id="syFile" accept=".json,.txt,application/json,text/plain"></label>
+        <button class="btn polos" type="button" id="syDl">Download progress file</button>
+        <label class="btn polos" id="syUp">Load progress file<input type="file" id="syFile" accept=".json,.txt,application/json,text/plain"></label>
       </div>
     </section>
   </div>
 
   <details class="tentang">
     <summary>About the map, flags and data</summary>
-    <p class="foot">Map: Miller projection, Natural Earth 1:10m borders (admin-0 and admin-1) plus geoBoundaries for a few small areas, with Crimea shown as part of Ukraine, the Golan Heights as part of Syria and East Jerusalem as part of Palestine. Some territory, people and movement areas are approximate. Flags: svg-country-flags, flag-icons, region-flags and images from the JetPunk territory flag quizzes (section B). Capitals as of November 2026, e.g. Equatorial Guinea’s capital is now Ciudad de la Paz. Progress, best scores and statistics are saved in each device’s browser.</p>
+    <p class="foot">Map: Miller projection, Natural Earth 1:10m borders (admin-0 and admin-1) plus geoBoundaries for a few small areas, with Crimea shown as part of Ukraine, the Golan Heights as part of Syria and East Jerusalem as part of Palestine. Some territory, people and movement areas are approximate. Flags: svg-country-flags, flag-icons, region-flags and images from the JetPunk territory flag quizzes (section B). Capitals as of November 2026, e.g. Equatorial Guinea’s capital is now Ciudad de la Paz. Progress, best scores and statistics are saved in each device’s browser. They are sent to Google Firebase only if you sign in with Google under Settings.</p>
   </details>
 </main>
 
@@ -161,6 +164,6 @@
 <div class="tip" id="tip" hidden></div>
 
 <!-- angka setelah ?v= sama dengan VERSI di sw.js, supaya halaman baru tidak pernah memakai app.js lama -->
-<script src="app.js?v=8"></script>
+<script src="app.js?v=9"></script>
 </body>
 </html>

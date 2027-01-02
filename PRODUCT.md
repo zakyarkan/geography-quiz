@@ -22,13 +22,13 @@ Satu peta yang terisi sambil dimainkan, termasuk wilayah, suku, dan gerakan yang
 
 - PC: keyboard dan mouse, layar lebar, sesi panjang.
 - HP Android: dipasang sebagai aplikasi, keyboard layar menutup separuh layar, kadang tanpa jaringan.
-- Progres dipindah antara HP dan PC lewat kode yang disalin atau berkas.
+- Progres dipindah antara HP dan PC lewat kode yang disalin atau berkas, atau disinkronkan lewat akun Google (opsional, di Settings).
 
 ## Capabilities and Constraints
 
-- Situs statis di GitHub Pages: tanpa framework, tanpa langkah build, tanpa server.
+- Situs statis di GitHub Pages: tanpa framework, tanpa langkah build, tanpa server sendiri. Firebase hanya dimuat untuk pemain yang membuka Settings atau sudah masuk.
 - Bisa dipasang dan dipakai offline.
-- Progres hanya ada di `localStorage`. Nama kuncinya dan alamat hash tidak boleh berubah.
+- Bawaannya tanpa akun, dan progres hanya ada di `localStorage`. Kalau pemain masuk dengan Google, salinannya ada di Firestore. Nama kuncinya dan alamat hash tidak boleh berubah.
 - Pencocokan jawaban menerima salah ketik kecil dan nama lain. Nama lain tidak pernah ditampilkan.
 - Teks situs berbahasa Inggris. Komentar kode dan dokumen berbahasa Indonesia.
 
