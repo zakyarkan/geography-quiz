@@ -94,7 +94,7 @@ Satu keluarga: **Archivo** (grotesk, OFL), disimpan sebagai `fonts/archivo.woff2
 
 **Baris mode.** Ikon garis, nama, satu kalimat cara main yang berubah jadi skor terbaik setelah pernah dimainkan, jumlah soal, dan Resume.
 
-**Kuis peta.** Peta memenuhi layar. Tiga pulau: kembali dan judul di kiri atas; skor, waktu, dan menyerah di kanan atas; baris jawaban di bawah. Umpan balik menggantikan kalimat petunjuk di baris yang sama. Cancel dan Random jadi tombol polos di sebelahnya, jadi kotak jawaban memakai hampir seluruh lebar.
+**Kuis peta.** Peta memenuhi layar. Tiga pulau: kembali dan judul di kiri atas, seluruhnya satu tombol kembali; skor, waktu, dan menyerah di kanan atas; baris jawaban di bawah. Umpan balik menggantikan kalimat petunjuk di baris yang sama. Cancel dan Random jadi tombol polos di sebelahnya, jadi kotak jawaban memakai hampir seluruh lebar.
 
 **Kuis kisi.** Soal besar dan baris jawaban menempel di atas, kisinya bergulir di bawahnya. Setelah selesai, soal dan kotak jawaban hilang dan yang tersisa hanya kisi berisi jawabannya.
 
