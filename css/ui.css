@@ -416,6 +416,9 @@ h1 {
   font-size: var(--t-kecil);
   white-space: nowrap;
 }
+#stMore {
+  margin: var(--j2) 0 0 calc(-1 * var(--j3)); /* tulisannya sejajar dengan daftar */
+}
 .stlist .empty {
   border: 0;
   color: var(--mute);

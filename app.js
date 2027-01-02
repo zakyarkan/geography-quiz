@@ -452,12 +452,14 @@
       : "Countries you get right turn green here.";
     requestAnimationFrame(drawBanner);
   }
+  const RINGKAS = 5; // Most missed: sisanya dibuka lewat tombol
+  let SEMUA = false;
   function renderStats() {
     renderGlobe();
     const keys = Object.keys(MODES).filter((k) => !MODES[k].learn && topWrong(k).length);
     const sel = $("#stSel");
     if (!keys.length) {
-      $("#stBar").hidden = true;
+      $("#stBar").hidden = $("#stMore").hidden = true;
       $("#stList").innerHTML =
         '<li class="empty">Nothing here yet. Questions you get wrong or skip will show up after your first quiz.</li>';
       return;
@@ -474,8 +476,14 @@
           `<option value="${k}"${k === cur ? " selected" : ""}>${MODES[k].sec} · ${esc(MODES[k].t)}</option>`,
       )
       .join("");
-    const m = MODES[cur];
-    $("#stList").innerHTML = topWrong(cur)
+    const m = MODES[cur],
+      salah = topWrong(cur),
+      lagi = $("#stMore");
+    lagi.hidden = salah.length <= RINGKAS;
+    lagi.textContent = SEMUA ? "Show fewer" : `Show all ${salah.length}`;
+    lagi.setAttribute("aria-expanded", SEMUA);
+    $("#stList").innerHTML = salah
+      .slice(0, SEMUA ? undefined : RINGKAS)
       .map(([c, r]) => {
         const e = byC[c];
         const main = m.ask === "cap" ? `${esc(e.cap)} <small>— ${esc(e.n)}</small>` : esc(label(e));
@@ -485,7 +493,13 @@
   }
   $("#stSel").addEventListener("change", () => {
     store.set("kgd:stsel", $("#stSel").value);
+    SEMUA = false;
     renderStats();
+  });
+  $("#stMore").addEventListener("click", () => {
+    SEMUA = !SEMUA;
+    renderStats();
+    if (!SEMUA) $("#statSec").scrollIntoView({ block: "nearest" }); // daftarnya memendek, jadi jangan tertinggal di bawah
   });
   let PRACTICE = null;
   $("#stPlay").addEventListener("click", () => {

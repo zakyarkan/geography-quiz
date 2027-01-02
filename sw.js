@@ -5,7 +5,7 @@
      lalu diperbarui diam-diam di latar belakang.
    Biasanya file ini tidak perlu diubah. Kalau ingin membuang semua cache lama di
    perangkat pengguna, ganti angka VERSI, juga angka setelah app.js?v= di index.html. */
-const VERSI = "kgd-split-9";
+const VERSI = "kgd-split-10";
 const INTI = [
   "./",
   "index.html",
