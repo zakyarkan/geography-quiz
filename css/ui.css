@@ -69,6 +69,7 @@ p {
   border-color: var(--ink);
   background: var(--ink);
   color: var(--bg);
+  box-shadow: 0 0 20px var(--kilau-tinta);
 }
 .btn.polos {
   border-color: transparent;
@@ -100,6 +101,7 @@ p {
 .ans:focus {
   outline: 2px solid var(--ink);
   outline-offset: -1px;
+  box-shadow: 0 0 16px var(--kilau-tinta);
 }
 .pilih {
   min-height: var(--sentuh);
@@ -193,6 +195,7 @@ h1 {
   aspect-ratio: 1;
   border-radius: 50%;
   background: var(--sea);
+  box-shadow: 0 0 clamp(36px, 5vw, 80px) var(--kilau-tinta);
   touch-action: pan-y;
   cursor: grab;
 }
@@ -506,7 +509,7 @@ h1 {
   gap: var(--j2);
   padding: var(--j1) var(--j2);
   border-bottom: 1px solid var(--line);
-  background: var(--bg);
+  background: var(--kaca-bg);
 }
 .pulau {
   display: flex;
@@ -561,7 +564,7 @@ body.mapmode .top {
 body.mapmode .pulau {
   border: 1px solid var(--line);
   border-radius: var(--sudut);
-  background: var(--papan);
+  background: var(--kaca);
   pointer-events: auto;
 }
 body.mapmode #vMap {
@@ -678,7 +681,7 @@ body.mapmode #vMap {
   overflow: hidden;
   border: 1px solid var(--line);
   border-radius: var(--sudut);
-  background: var(--papan);
+  background: var(--kaca);
 }
 .zoom button {
   display: grid;
@@ -832,6 +835,7 @@ body.mapmode #vMap {
     padding: var(--j2) var(--j4) var(--j4);
     border: 1px solid var(--line);
     border-radius: var(--sudut);
+    background: var(--kaca);
     transform: translateX(-50%);
   }
   .mleg {
@@ -844,7 +848,7 @@ body.mapmode #vMap {
     padding: var(--j2) var(--j3);
     border: 1px solid var(--line);
     border-radius: var(--sudut);
-    background: var(--papan);
+    background: var(--kaca);
   }
 }
 @media (max-width: 600px) {
@@ -883,7 +887,7 @@ body.learnmode .mleg {
   padding: var(--j4);
   border: 1px solid var(--line);
   border-radius: var(--sudut);
-  background: var(--papan);
+  background: var(--kaca);
   cursor: default;
   touch-action: auto;
   user-select: text;
@@ -1007,7 +1011,7 @@ body.learnmode .fb.ok {
   z-index: 10;
   padding: var(--j4);
   border-bottom: 1px solid var(--line);
-  background: var(--bg);
+  background: var(--kaca-bg);
 }
 .stage-in {
   display: grid;
@@ -1103,6 +1107,7 @@ body.learnmode .fb.ok {
 .tile.cur {
   border-color: var(--ink);
   background: var(--papan);
+  box-shadow: 0 0 16px var(--kilau-tinta);
 }
 /* status di kisi: tanda di sudut gambar, jadi terbaca tanpa warna */
 .tile:is(.ok, .no, .miss) .th::after {
@@ -1187,7 +1192,7 @@ body.learnmode .fb.ok {
   max-height: min(90dvh, 760px);
   overflow: hidden;
   border-radius: var(--sudut);
-  background: var(--papan);
+  background: var(--kaca-dlg);
 }
 .dlg header {
   padding: var(--j5) var(--j5) var(--j4);
@@ -1345,5 +1350,87 @@ body.learnmode .fb.ok {
   .chip[aria-pressed="true"] {
     text-decoration: underline;
     text-decoration-thickness: 3px;
+  }
+}
+
+/* ---------- kaca buram dan kilau ----------
+   Kaca hanya untuk bidang yang melayang di atas peta, kisi, atau halaman. Warnanya di token.css.
+   Peta sendiri tidak diberi kilau: 1.341 path dengan filter membuat geserannya tersendat. */
+body.mapmode .pulau,
+body:not(.mapmode) .top,
+.stage,
+.zoom,
+.lcard,
+.dlg {
+  --line: var(--kaca-garis);
+  --mute: var(--mute-kaca);
+  --ok-teks: var(--ok-kaca);
+  --no-teks: var(--no-kaca);
+  box-shadow:
+    inset 0 1px 0 var(--kaca-tepi),
+    0 0 24px var(--kilau);
+}
+body.mapmode .pulau,
+body:not(.mapmode) .top,
+.stage,
+.zoom,
+.lcard {
+  /* ditulis langsung, bukan lewat token: Safari lama menolak var() di -webkit-backdrop-filter */
+  -webkit-backdrop-filter: blur(14px) saturate(1.4);
+  backdrop-filter: blur(14px) saturate(1.4);
+}
+/* kisi: baris judul tanpa kilau, karena akan menutupi bendera di bawahnya. Baris soal berkilau ke bawah saja. */
+body:not(.mapmode) .top {
+  box-shadow: none;
+}
+.stage {
+  box-shadow: 0 14px 24px -10px var(--kilau);
+}
+/* yang dikaburkan di sini seluruh halaman di belakang dialog. Dialognya cukup tembus pandang. */
+.modal {
+  -webkit-backdrop-filter: blur(10px) saturate(1.2);
+  backdrop-filter: blur(10px) saturate(1.2);
+}
+/* HP: baris jawaban ada di bawah peta, bukan di atasnya, jadi tidak tembus. Kilaunya naik ke tepi peta. */
+body.mapmode .bar {
+  position: relative;
+  z-index: 1;
+  box-shadow: 0 0 24px var(--kilau);
+}
+@media (min-width: 901px) {
+  body.mapmode .bar,
+  .mleg {
+    --line: var(--kaca-garis);
+    --mute: var(--mute-kaca);
+    --ok-teks: var(--ok-kaca);
+    --no-teks: var(--no-kaca);
+    box-shadow:
+      inset 0 1px 0 var(--kaca-tepi),
+      0 0 24px var(--kilau);
+    -webkit-backdrop-filter: blur(14px) saturate(1.4);
+    backdrop-filter: blur(14px) saturate(1.4);
+  }
+  body.mapmode .bar {
+    position: absolute;
+  }
+}
+/* jawaban terakhir: kilaunya hijau atau merah. Di Learn kelas yang sama berarti hasil pencarian. */
+body:not(.learnmode) :is(.bar, .stage):has(.fb.ok) {
+  --kilau: var(--kilau-ok);
+}
+body:not(.learnmode) :is(.bar, .stage):has(.fb.no) {
+  --kilau: var(--kilau-no);
+}
+@media (prefers-reduced-transparency: reduce), (prefers-contrast: more) {
+  body .pulau,
+  body .top,
+  body .bar,
+  .stage,
+  .zoom,
+  .lcard,
+  .mleg,
+  .modal {
+    -webkit-backdrop-filter: none !important;
+    backdrop-filter: none !important;
   }
 }

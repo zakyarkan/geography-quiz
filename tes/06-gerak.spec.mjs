@@ -92,6 +92,7 @@ test("flyTo: bisa disela Enter dan roda mouse, kotak jawaban tetap siap @baru", 
 });
 
 test("tidak ada gerak di peta, umpan balik, soal, dan kisi @baru", async ({ page }) => {
+  // kilau yang diam hanya boleh di kotak jawaban dan di satu kotak yang sedang ditanyakan, tidak di peta atau kisi lainnya
   for (const [h, pilih] of [
     ["a-map", "#mapSvg path, #mapSvg circle, #mFb, #mPrompt, #mIn, #qScore, #qTime"],
     ["a-flags", ".tile, .tile *, #gBig, #gBig *, #gFb, #gPrompt, #gIn"],
@@ -101,7 +102,7 @@ test("tidak ada gerak di peta, umpan balik, soal, dan kisi @baru", async ({ page
       const r = new Set();
       for (const e of document.querySelectorAll(p)) {
         const c = getComputedStyle(e);
-        if (c.transitionDuration.split(", ").some((x) => parseFloat(x)) || c.animationName !== "none" || c.filter !== "none" || c.boxShadow !== "none") r.add(e.tagName + "#" + e.id);
+        if (c.transitionDuration.split(", ").some((x) => parseFloat(x)) || c.animationName !== "none" || c.filter !== "none" || (c.boxShadow !== "none" && !e.matches(".ans, .tile.cur"))) r.add(e.tagName + "#" + e.id);
       }
       return [...r];
     }, pilih);

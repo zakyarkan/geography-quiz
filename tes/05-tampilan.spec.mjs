@@ -4,7 +4,7 @@ import { readFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { resolve } from "node:path";
 import { gzipSync } from "node:zlib";
-import { AKAR, buka, byC, pantauGalat } from "./bantu.mjs";
+import { AKAR, buka, byC, pantauGalat, terpilih } from "./bantu.mjs";
 
 const AXE = createRequire(import.meta.url).resolve("axe-core/axe.min.js");
 const LAYAR = ["", "a-map", "a-click", "a-flags", "a-shapes", "a-learn", "b-map"];
@@ -316,4 +316,57 @@ test("status benar, salah, dan terlewat berbeda tanpa melihat warna @baru", asyn
     return ["ok", "no", "miss"].map((k) => (p.setAttribute("class", k), getComputedStyle(p).strokeDasharray));
   });
   expect(new Set(garis).size).toBe(3);
+});
+
+test("kaca: teks di atasnya terbaca di atas warna peta mana pun @baru", () => {
+  const css = readFileSync(resolve(AKAR, "css/token.css"), "utf8"),
+    ui = readFileSync(resolve(AKAR, "css/ui.css"), "utf8"),
+    jenuh = Math.max(...[...ui.matchAll(/saturate\(([\d.]+)\)/g)].map((m) => +m[1]));
+  const warna = (nama, i) => {
+    const m = new RegExp(`--${nama}: light-dark\\((#\\w+|rgb\\([^)]*\\)), (#\\w+|rgb\\([^)]*\\))\\)`).exec(css)[i + 1];
+    if (m[0] === "#") return [1, 3, 5].map((k) => parseInt(m.slice(k, k + 2), 16)).concat(1);
+    return m.match(/[\d.]+/g).map(Number);
+  };
+  const tumpuk = (atas, bawah) => bawah.map((v, i) => atas[i] * atas[3] + v * (1 - atas[3]));
+  const jenuhkan = (c) => {
+    const abu = 0.213 * c[0] + 0.715 * c[1] + 0.072 * c[2];
+    return c.slice(0, 3).map((v) => Math.min(255, Math.max(0, abu + (v - abu) * jenuh)));
+  };
+  const terang = (c) => c.slice(0, 3).reduce((t, v, i) => t + [0.2126, 0.7152, 0.0722][i] * ((v /= 255) <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4), 0);
+  const kontras = (a, b) => (Math.max(terang(a), terang(b)) + 0.05) / (Math.min(terang(a), terang(b)) + 0.05);
+  const buruk = [];
+  for (const mode of [0, 1])
+    for (const kaca of ["kaca", "kaca-bg", "kaca-dlg"])
+      for (const alas of ["sea", "q", "lain", "ok", "no", "miss", "sel"])
+        for (const teks of ["ink", "mute-kaca", "ok-kaca", "no-kaca"]) {
+          const belakang = jenuhkan(warna(alas, mode)),
+            k = kontras(warna(teks, mode), tumpuk(warna(kaca, mode), kaca === "kaca-dlg" ? tumpuk(warna("tirai", mode), belakang) : belakang));
+          if (k < 4.5) buruk.push(`${mode ? "gelap" : "terang"} ${teks} di ${kaca} di atas ${alas}: ${k.toFixed(2)}`);
+        }
+  expect(buruk).toEqual([]);
+});
+
+test("kaca dan kilau: ada di semua panel, hijau atau merah setelah menjawab, padam kalau diminta @baru", async ({ page }) => {
+  const gaya = (s) => page.locator(s).evaluate((e) => ((e = getComputedStyle(e)), { kabur: e.backdropFilter, alas: e.backgroundColor, kilau: e.boxShadow }));
+  const token = (n) => page.evaluate((n) => { const e = document.body.appendChild(document.createElement("i")); e.style.color = `var(${n})`; const c = getComputedStyle(e).color; e.remove(); return c; }, n);
+  const jawab = (t) => page.locator("#mIn").fill(t).then(() => page.keyboard.press("Enter"));
+  await buka(page, "a-map");
+  const panel = [".kiri", ".kanan", ".zoom", ".mleg", "#vMap .bar"];
+  for (const s of panel) {
+    const g = await gaya(s);
+    expect(g.kabur, s).toMatch(/blur/);
+    expect(g.alas, s).toMatch(/0\.\d+\)$/);
+    expect(g.kilau, s).toContain(await token("--kilau"));
+  }
+  await jawab(byC[await terpilih(page, "A")].n);
+  expect((await gaya("#vMap .bar")).kilau).toContain(await token("--kilau-ok"));
+  await jawab("zzzz");
+  expect((await gaya("#vMap .bar")).kilau).toContain(await token("--kilau-no"));
+  const cdp = await page.context().newCDPSession(page);
+  await cdp.send("Emulation.setEmulatedMedia", { features: [{ name: "prefers-reduced-transparency", value: "reduce" }] });
+  for (const s of panel) {
+    const g = await gaya(s);
+    expect(g.kabur, s).toBe("none");
+    expect(g.alas, s).toBe(await token("--papan"));
+  }
 });

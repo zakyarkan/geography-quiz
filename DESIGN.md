@@ -2,7 +2,7 @@
 
 Bahasa visual World Geography Quiz. Pemilik dokumen ini: wilayah Taste (bentuk). Gerak ditambahkan oleh wilayah Emil di bagian akhir pada Tahap 3.
 
-**Status: disetujui, warna peta netral.** Token dibekukan. Perubahan bentuk setelah ini hanya untuk memperbaiki temuan pemeriksaan.
+**Status: disetujui, warna peta netral.** Kaca buram dan kilau tipis ditambahkan kemudian atas permintaan pemilik situs. Selebihnya token dibekukan: perubahan bentuk hanya untuk memperbaiki temuan pemeriksaan.
 
 ## Gagasan
 
@@ -43,6 +43,25 @@ Semua kode warna ada di `css/token.css`, ditulis `light-dark(terang, gelap)`. Be
 | Tidak terjawab | Merah pucat, garis titik-titik | Tanda –, nama abu |
 | Dipilih | Biru, garis tepi putih tebal | Kotak bergaris tinta |
 
+### Kaca dan kilau
+
+Kaca hanya untuk bidang yang melayang di atas sesuatu: panel di peta, kartu Learn, baris judul dan soal di kisi, dan dialog. Di menu tidak ada yang bertumpuk, jadi di sana hanya ada kilau.
+
+| Token | Dipakai untuk |
+|---|---|
+| `--kaca`, `--kaca-bg`, `--kaca-dlg` | Alas tembus pandang di atas peta, di atas kisi, dan dialog. Dialog paling pekat karena isinya daftar panjang |
+| `--kaca-tepi`, `--kaca-garis` | Cahaya di tepi atas kaca, dan garis tipis di dalamnya |
+| `--mute-kaca`, `--ok-kaca`, `--no-kaca` | Teks di atas kaca. Lebih tegas dari biasanya, karena di belakangnya bisa ada hijau, merah, atau biru |
+| `--kilau` | Cahaya di sekeliling kaca |
+| `--kilau-tinta` | Cahaya di sekeliling globe, tombol utama, kotak jawaban, dan kotak yang sedang ditanyakan di kisi |
+| `--kilau-ok`, `--kilau-no` | Pengganti `--kilau` di baris jawaban setelah menjawab benar atau salah |
+
+- Blok "kaca buram dan kilau" di akhir `css/ui.css` memasangnya. Kekuatannya diatur di `css/token.css`.
+- Kotak jawaban tetap pekat, supaya yang diketik selalu jelas.
+- Peta tidak diberi kilau: filter pada 1.341 path membuat geserannya tersendat.
+- Kaca menjadi pekat kalau perangkat meminta tampilan tanpa tembus pandang atau kontras tinggi, dan di browser yang tidak bisa mengaburkan.
+- `tes/05-tampilan.spec.mjs` menjaga kontras teks paling sedikit 4,5 di atas setiap warna peta.
+
 ## Huruf
 
 Satu keluarga: **Archivo** (grotesk, OFL), disimpan sebagai `fonts/archivo.woff2` (27 KB, berat 400–700). Dipilih karena angkanya tabular dengan titik dua yang rapat, dan aksen gandanya tepat: `Tłı̨chǫ`, `Behchokǫ̀`, `Chișinău`, `São Tomé`. Radio Canada dan Overpass gugur karena aksen `ǫ̀` meleset.
@@ -62,7 +81,7 @@ Satu keluarga: **Archivo** (grotesk, OFL), disimpan sebagai `fonts/archivo.woff2
 
 - Jarak kelipatan 4: 4, 8, 12, 16, 24, 32, 48, 80.
 - Satu lengkung sudut: 4 px. Lingkaran penuh hanya untuk globe dan titik keterangan.
-- Tidak ada bayangan. Panel di atas peta dipisahkan garis rambut 1 px.
+- Tidak ada bayangan jatuh. Panel di atas peta dipisahkan garis rambut 1 px dan kilau tipis.
 - Target sentuh paling kecil 44 px.
 
 ## Susunan
@@ -85,7 +104,7 @@ Satu keluarga: **Archivo** (grotesk, OFL), disimpan sebagai `fonts/archivo.woff2
 
 ## Yang dihindari
 
-Gradien, kaca buram, kilau, kartu di dalam kartu, label kecil huruf kapital, emoji sebagai ikon, bayangan, sudut membulat besar.
+Gradien, kaca di tempat yang tidak bertumpuk, kilau tebal atau berwarna-warni, kartu di dalam kartu, label kecil huruf kapital, emoji sebagai ikon, bayangan, sudut membulat besar.
 
 ## Gerak
 
