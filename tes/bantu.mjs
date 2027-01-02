@@ -35,6 +35,13 @@ export const daftar = (k) =>
       (/flags/.test(k) ? e.f && !e.fs : true),
   );
 
+/* pencocokan nama yang dipakai app.js, diambil langsung dari kodenya supaya tesnya tidak bisa berbeda sendiri */
+export function pencocok() {
+  const app = readFileSync(resolve(AKAR, "app.js"), "utf8"),
+    kode = app.slice(app.indexOf("  const STOPW = new Set(["), app.indexOf("  const IDX = {"));
+  return new Function("E", kode + "return { norm, ...buildIndex(nameList) };")(E);
+}
+
 /* buka satu mode dan tunggu sampai siap */
 export async function buka(page, hash = "") {
   await page.goto("/" + (hash ? "#" + hash : ""));

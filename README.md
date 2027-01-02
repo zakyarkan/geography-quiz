@@ -41,7 +41,7 @@ Click anywhere on the map, or search by name or capital, to see a flag, name, ca
 
 ## Features
 
-- **Forgiving answers.** Small typos are accepted, and so are common alternative names (e.g. *Ivory Coast* / *Côte d'Ivoire*, *Burma* / *Myanmar*).
+- **Forgiving answers.** Small typos are accepted, and so are common alternative names (e.g. *Ivory Coast* / *Côte d'Ivoire*, *Burma* / *Myanmar*), abbreviations (*KSA*, *ROK*, *DPRK*, *UAE*) and frequent misspellings (*Phillipines*, *Columbia*).
 - **Filter by continent** before starting a quiz.
 - **Save and resume.** An unfinished quiz is saved automatically, so you can come back to it later.
 - **Best scores and statistics.** The *Most missed* section lists the questions you get wrong most often and lets you practice just those.
@@ -85,6 +85,8 @@ PRODUCT.md            who the site is for and what matters (Indonesian)
 docs/                 feature checklist and review notes (Indonesian)
 tes/                  automated tests, not used by the site
 ```
+
+To accept another spelling or abbreviation, add it to that place's `al` list in `data/entities.json`. Capitals, accents, spaces and punctuation don't matter. Skip any spelling that could also mean another place: a name listed for two places is not accepted for either. The tests in `tes/` check this.
 
 To change a color, edit `css/token.css` only. Each color is written as `light-dark(light, dark)`. If you change the background (`--bg`), use the same value in `manifest.webmanifest` and in the two `theme-color` tags in `index.html`.
 
