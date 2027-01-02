@@ -59,6 +59,19 @@ test("7. globe dibuang saat masuk kuis dan muncul lagi di menu @baru", async ({ 
   await expect(page.locator(KANVAS)).toBeVisible({ timeout: 20_000 });
 });
 
+test("7. tombol kembali bisa diklik di panah, judul, dan ujung kanannya @baru", async ({ page }) => {
+  for (const [width, height] of [[1280, 800], [390, 844]]) {
+    await page.setViewportSize({ width, height });
+    for (const h of ["a-click@as", "a-flags@eu", "b-learn"])
+      for (const di of [0.03, 0.5, 0.97]) {
+        await buka(page, h);
+        const k = await page.locator(".kiri").boundingBox();
+        await page.mouse.click(k.x + k.width * di, k.y + k.height / 2);
+        await expect(page.locator("#menu"), `${h} di ${di}, lebar ${width}`).toBeVisible();
+      }
+  }
+});
+
 /* ---------- 8. ukuran layar ---------- */
 for (const w of [360, 390, 768, 1440])
   test(`8. tidak ada geser horizontal di ${w} px @baru`, async ({ page }) => {
