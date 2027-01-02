@@ -29,7 +29,7 @@
   --mute: light-dark(#5b6167, #a2a8ad); /* teks pendamping */
   --line: light-dark(#d9dcdc, #30353a); /* garis tipis */
   --line-kuat: light-dark(#868c92, #6d747b); /* batas kotak isian dan tombol */
-  --tirai: light-dark(rgb(27 30 33 / 0.45), rgb(0 0 0 / 0.6)); /* gelap di belakang modal */
+  --tirai: light-dark(rgb(27 30 33 / 0.2), rgb(0 0 0 / 0.5)); /* gelap di belakang modal, di atas halaman yang dikaburkan */
 
   /* peta */
   --sea: light-dark(#e1e5e9, #1a1f24); /* laut */
@@ -52,6 +52,23 @@
   /* status kuis sebagai TEKS: lebih gelap/terang supaya kontrasnya cukup */
   --ok-teks: light-dark(#1b7434, #6fd488);
   --no-teks: light-dark(#b32c20, #ff9286);
+
+  /* kaca buram: panel di atas peta dan kisi. Angka terakhir = kepekatan: 1 = tidak tembus sama sekali */
+  --kaca: light-dark(rgb(255 255 255 / 0.68), rgb(27 30 33 / 0.64)); /* di atas peta */
+  --kaca-bg: light-dark(rgb(246 246 244 / 0.74), rgb(19 21 23 / 0.7)); /* di atas kisi */
+  --kaca-dlg: light-dark(rgb(255 255 255 / 0.84), rgb(27 30 33 / 0.8)); /* dialog: lebih pekat, isinya daftar panjang */
+  --kaca-tepi: light-dark(rgb(255 255 255 / 0.95), rgb(255 255 255 / 0.14)); /* cahaya di tepi atas kaca */
+  --kaca-garis: light-dark(rgb(27 30 33 / 0.14), rgb(255 255 255 / 0.13)); /* garis tipis di atas kaca */
+  /* teks di atas kaca lebih tegas, karena yang di belakangnya bisa hijau, merah, atau biru */
+  --mute-kaca: light-dark(#40464c, #c3c8cc);
+  --ok-kaca: light-dark(#0f5724, #93e6a8);
+  --no-kaca: light-dark(#8f1d13, #ffb3aa);
+
+  /* kilau tipis. Angka terakhir = kekuatannya: 0 = mati */
+  --kilau: light-dark(rgb(255 255 255 / 0.8), rgb(196 214 232 / 0.14)); /* di sekeliling kaca */
+  --kilau-tinta: light-dark(rgb(84 126 172 / 0.38), rgb(170 202 234 / 0.28)); /* globe, tombol utama, kotak jawaban */
+  --kilau-ok: light-dark(rgb(63 174 87 / 0.6), rgb(75 189 102 / 0.5)); /* setelah menjawab benar */
+  --kilau-no: light-dark(rgb(225 71 58 / 0.55), rgb(238 90 75 / 0.5)); /* setelah menjawab salah */
 }
 /* Browser lama tanpa light-dark() (Chrome sebelum 123, misalnya di Windows 7): mode terang saja.
    Salinan nilai pertama dari daftar di atas. tes/batas.mjs memeriksa keduanya tetap sama. */
@@ -64,7 +81,7 @@
     --mute: #5b6167;
     --line: #d9dcdc;
     --line-kuat: #868c92;
-    --tirai: rgb(27 30 33 / 0.45);
+    --tirai: rgb(27 30 33 / 0.2);
     --sea: #e1e5e9;
     --q: #fcfcfb;
     --q-tepi: #4a5157;
@@ -81,6 +98,33 @@
     --sel-tepi: #ffffff;
     --ok-teks: #1b7434;
     --no-teks: #b32c20;
+    --kaca: rgb(255 255 255 / 0.68);
+    --kaca-bg: rgb(246 246 244 / 0.74);
+    --kaca-dlg: rgb(255 255 255 / 0.84);
+    --kaca-tepi: rgb(255 255 255 / 0.95);
+    --kaca-garis: rgb(27 30 33 / 0.14);
+    --mute-kaca: #40464c;
+    --ok-kaca: #0f5724;
+    --no-kaca: #8f1d13;
+    --kilau: rgb(255 255 255 / 0.8);
+    --kilau-tinta: rgb(84 126 172 / 0.38);
+    --kilau-ok: rgb(63 174 87 / 0.6);
+    --kilau-no: rgb(225 71 58 / 0.55);
+  }
+}
+/* tanpa kaca: browser yang tidak bisa mengaburkan, dan pengguna yang meminta tampilan tanpa tembus pandang */
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  :root {
+    --kaca: var(--papan);
+    --kaca-bg: var(--bg);
+    --kaca-dlg: var(--papan);
+  }
+}
+@media (prefers-reduced-transparency: reduce), (prefers-contrast: more) {
+  :root {
+    --kaca: var(--papan);
+    --kaca-bg: var(--bg);
+    --kaca-dlg: var(--papan);
   }
 }
 /* paksa satu mode: <html data-theme="light"> atau "dark" */

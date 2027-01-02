@@ -2,15 +2,50 @@ import { test, expect } from "@playwright/test";
 import { execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
-import { AKAR, E, MAP, FLAGS, SHAPES, SOAL, bagianA, buka, daftar } from "./bantu.mjs";
+import { AKAR, byC, E, MAP, FLAGS, SHAPES, SOAL, bagianA, buka, daftar, pencocok } from "./bantu.mjs";
 
 const hitung = (f) => E.filter(f).length;
 
-test("1. berkas data dan CNAME tidak berubah dari main", () => {
+test("1. berkas data dan CNAME tidak berubah dari versi lama, kecuali nama lain di entities.json", () => {
   const beda = execFileSync("git", ["diff", "--name-only", "8d26804", "--", "data", "CNAME"], { cwd: AKAR, encoding: "utf8" })
     .split("\n")
-    .filter((x) => x && x !== "data/extra.json");
+    .filter((x) => x && x !== "data/extra.json" && x !== "data/entities.json");
   expect(beda).toEqual([]);
+  // di entities.json hanya daftar "al" yang boleh bertambah, dan tidak ada nama lama yang hilang
+  const lama = JSON.parse(execFileSync("git", ["show", "8d26804:data/entities.json"], { cwd: AKAR, encoding: "utf8", maxBuffer: 1e7 })),
+    tanpaAl = (x) => x.map(({ al, ...sisa }) => sisa);
+  expect(tanpaAl(E)).toEqual(tanpaAl(lama));
+  E.forEach((e, i) => expect(e.al.slice(0, lama[i].al.length), e.n).toEqual(lama[i].al));
+});
+
+test("3. setiap nama lain diterima, hanya untuk satu tempat, dan tidak memperlambat nama yang benar", () => {
+  const { norm, sets, owner } = pencocok();
+  const masalah = [];
+  for (const e of E)
+    for (const a of e.al) {
+      const n = norm(a.replace(/^!/, ""));
+      if (!sets[e.c].has(n)) masalah.push(`${e.n}: "${a}" kosong atau juga dipakai tempat lain, jadi tidak pernah diterima`);
+      else if (a[0] !== "!" && owner.get(n).size > 1) masalah.push(`${e.n}: "${a}" juga berarti ${[...owner.get(n)]}`);
+      if (e.al.indexOf(a) !== e.al.lastIndexOf(a)) masalah.push(`${e.n}: "${a}" tertulis dua kali`);
+    }
+  /* Free typing menunggu 0,9 detik kalau yang diketik masih bisa jadi awalan nama lain.
+     Nama resmi yang dulu langsung diterima harus tetap langsung diterima. Kecuali tiga yang terakhir:
+     "marshallislands", "solomonislands", dan "vaticancity" tanpa spasi lebih baik diterima daripada dinilai salah. */
+  const TUNGGU = new Set("BY BN DM FI GN NE PL RU WS SD US MH SB VA".split(" "));
+  for (const e of E.filter(bagianA)) {
+    const n = norm(e.n),
+      lanjut = E.filter(bagianA).flatMap((x) => [...sets[x.c]]).filter((m) => m.length > n.length && m.startsWith(n));
+    if (lanjut.length && !TUNGGU.has(e.c)) masalah.push(`"${e.n}" jadi tertunda karena ${lanjut}`);
+  }
+  // nama resmi boleh ditulis tanpa spasi, juga "Saint" dan "St"
+  for (const e of E.filter(bagianA)) {
+    const s = e.n.replace(/[\s-]+/g, "");
+    for (const x of [s, s.replace(/^Saint/, "St")]) if (!sets[e.c].has(norm(x))) masalah.push(`${e.n}: "${x}" tanpa spasi ditolak`);
+  }
+  expect(masalah).toEqual([]);
+  // tidak ada nama yang berarti dua negara. "Congo" saja berarti Republic of the Congo.
+  expect([...owner].filter(([, c]) => [...c].filter((x) => bagianA(byC[x])).length > 1).map(([n, c]) => n + ":" + [...c])).toEqual([]);
+  for (const [n, c] of Object.entries({ congo: "CG", kongo: "CG", drcongo: "CD", drc: "CD", congodr: "CD" })) expect([...owner.get(n)], n).toEqual([c]);
 });
 
 test("1. angka kontrol data", () => {
@@ -26,7 +61,7 @@ test("1. angka kontrol data", () => {
   expect(MAP.units.length).toBe(444);
   expect([hitung((e) => !e.m), hitung((e) => !e.m && e.hl)]).toEqual([14, 7]);
   const jum = (k) => E.reduce((s, e) => s + (e[k] || []).length, 0);
-  expect([jum("al"), jum("ca")]).toEqual([871, 255]);
+  expect(jum("ca")).toBe(255);
 });
 
 test("1. peta A berisi 1.341 path dan 174 lingkaran", async ({ page }) => {
@@ -110,9 +145,11 @@ test("logika kuis, simpanan, kamera, dan gestur tidak berubah", () => {
     dims base viewOf clampCam wrapX commit preview zoomAt regionHome homeView inView bbOf focusEnt zbtn
     startPinch endPtr entAt tapAt hover paint flash select autoOn centerOf autoGo autoStart deselect freeCheck prefixPending nextClick clickAnswer
     startMap startGrid nextOpen newQuiz startTimer stopTimer updScore learnFind learnGo learnSearch learnShow begin start route`.split(/\s+/);
+  // satu perbedaan yang diminta: di Free typing, tempat yang baru dijawab langsung hijau tanpa garis tebal sesaat
+  const harap = (n) => (n === "freeCheck" ? ambil(lama, n).replace('flash(c, "ok hint", 1900);', "paint(c);") : ambil(lama, n));
   for (const n of daftar_) {
     expect(ambil(lama, n), n + " ada di versi lama").toBeTruthy();
-    expect(ambil(baru, n), n).toBe(ambil(lama, n));
+    expect(ambil(baru, n), n).toBe(harap(n));
   }
   // penangan gestur di peta: dari "pointer gestures" sampai tombol zoom
   const gestur = (s) => s.slice(s.indexOf("  // pointer gestures"), s.indexOf("  function entAt("));

@@ -97,7 +97,7 @@ test("kontras tinggi Windows: globe, peta, dan keterangannya tetap berwarna @bar
 test("browser lama tanpa light-dark(): warnanya sama dengan mode terang @baru", async ({ page }) => {
   const ambil = async () => {
     await buka(page, "a-map");
-    return page.evaluate(() => ["--bg", "--papan", "--ink", "--sea", "--q", "--ok", "--no", "--sel"].map((v) => { const p = document.createElement("i"); p.style.color = `var(${v})`; document.body.append(p); const c = getComputedStyle(p).color; p.remove(); return c; }));
+    return page.evaluate(() => ["--bg", "--papan", "--ink", "--sea", "--q", "--ok", "--no", "--sel", "--kaca", "--kilau"].map((v) => { const p = document.createElement("i"); p.style.color = `var(${v})`; document.body.append(p); const c = getComputedStyle(p).color; p.remove(); return c; }));
   };
   const biasa = await ambil();
   // tiru browser yang tidak mengenal light-dark(): fungsinya jadi tidak sah, dan @supports not menyala
