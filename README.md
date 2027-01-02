@@ -45,12 +45,13 @@ Click anywhere on the map, or search by name or capital, to see a flag, name, ca
 - **Filter by continent** before starting a quiz.
 - **Save and resume.** An unfinished quiz is saved automatically, so you can come back to it later.
 - **Best scores and statistics.** The *Most missed* section lists the questions you get wrong most often and lets you practice just those.
-- **Move progress between devices.** Under *Sync phone and PC*, copy a progress code (or download a file) and paste it on the other device. The data is merged, and the best scores are kept.
+- **Optional Google sync.** Everyone plays without an account by default. To keep progress the same on a phone and a PC, open *Settings* and sign in with Google on both.
+- **Move progress between devices without an account.** Under *Move progress by code*, copy a progress code (or download a file) and paste it on the other device. The data is merged, and the best scores are kept.
 - **Your globe.** Countries you get right at least half the time turn green on the menu globe, and the others turn red. Drag it to look around, or select it to explore the map.
 - **Light and dark mode**, following your device.
 - **Works offline and can be installed.** On a phone, open the site and choose *Add to Home Screen* or *Install app*.
 
-All progress is stored in each browser's local storage. Nothing is sent to a server.
+All progress is stored in each browser's local storage. Nothing is sent to a server unless you sign in with Google. In that case, best scores, unfinished quizzes and statistics are also stored in Firebase.
 
 ## Controls
 
@@ -70,8 +71,11 @@ css/
   gerak.css           all CSS transitions
 app.js                quiz logic
 globe.js              the globe on the menu
+sinkron.js            Settings and optional Google sync, loaded only when needed
+firebase-config.js    which Firebase project to use (null = sync off)
 fonts/                the Archivo font, trimmed to the characters the site uses
 vendor/three.js       the parts of Three.js that globe.js needs
+vendor/firebase.js    the parts of Firebase that sinkron.js needs
 sw.js                 offline cache (bump VERSI after each update)
 manifest.webmanifest  app name and icons
 data/
@@ -114,6 +118,16 @@ npm run tes
 2. In `sw.js`, raise the version number, for example `kgd-split-8` → `kgd-split-9`. Use the same number after `app.js?v=` in `index.html`. This makes every visitor's browser drop the old cache.
 3. GitHub Pages can take a few minutes to update. After that, reload the site once or twice.
 
+## Setting up Google sync
+
+Use a Firebase project that is only for this quiz.
+
+1. In the [Firebase console](https://console.firebase.google.com/), create a project and add a web app to it. Copy the `firebaseConfig` values into `firebase-config.js`.
+2. In *Authentication*, enable the **Google** sign-in method, then add `geoquiz.my.id` to the authorized domains in its settings.
+3. In *Firestore*, create a database in production mode. Replace its rules with `docs/firestore.rules` and publish them.
+
+The values in `firebase-config.js` are meant to be public. Access is controlled by the Firestore rules: each player can only read and write their own progress.
+
 ## Map and data notes
 
 - The map uses the Miller projection with Natural Earth 1:10m borders (admin-0 and admin-1).
@@ -131,4 +145,5 @@ npm run tes
 - Territory flags (section B): images from the JetPunk territory flag quizzes.
 - Font: [Archivo](https://github.com/Omnibus-Type/Archivo) (SIL Open Font License, see `fonts/OFL.txt`).
 - Globe: [Three.js](https://threejs.org/) (MIT, see `vendor/three.LICENSE`).
+- Sync: [Firebase JS SDK](https://github.com/firebase/firebase-js-sdk) (Apache 2.0, see `vendor/firebase.LICENSE`).
 - Inspired by [JetPunk](https://www.jetpunk.com/).

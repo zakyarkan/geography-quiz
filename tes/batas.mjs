@@ -24,7 +24,7 @@ const css = existsSync(resolve(AKAR, "css")) ? readdirSync(resolve(AKAR, "css"))
 if (!css.includes("css/token.css")) salah.push("css/token.css belum ada");
 if (existsSync(resolve(AKAR, "style.css"))) salah.push("style.css lama masih ada, seharusnya sudah dipecah ke css/");
 const html = tanpaKomentar(baca("index.html"), "html"),
-  js = ["app.js", "globe.js", "sw.js"].filter((f) => existsSync(resolve(AKAR, f)));
+  js = ["app.js", "globe.js", "sinkron.js", "sw.js"].filter((f) => existsSync(resolve(AKAR, f)));
 
 // 1. gerak hanya di gerak.css
 const GERAK = /(?:^|[;{\s"'])(?:transition|animation)(?:-[a-z-]+)?\s*:|@keyframes\b/g;

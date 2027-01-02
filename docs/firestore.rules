@@ -1,0 +1,19 @@
+rules_version = '2';
+// Pasang di Firebase console > Firestore > Rules (proyek khusus kuis ini, bukan kasir Mamamacha).
+// Setiap pemain hanya bisa membaca dan menulis progresnya sendiri.
+service cloud.firestore {
+  match /databases/{database}/documents {
+    match /pemain/{uid}/progres/{kunci} {
+      function pemilik() {
+        return request.auth != null && request.auth.uid == uid;
+      }
+      allow read, delete: if pemilik();
+      allow create, update: if pemilik()
+        && kunci.matches('kgd:((best2|save):[A-Za-z0-9_@-]+|stats)')
+        && request.resource.data.keys().hasOnly(['v', 't'])
+        && request.resource.data.t is number
+        && (request.resource.data.v == null
+          || (request.resource.data.v is string && request.resource.data.v.size() < 300000));
+    }
+  }
+}

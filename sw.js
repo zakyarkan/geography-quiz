@@ -5,7 +5,7 @@
      lalu diperbarui diam-diam di latar belakang.
    Biasanya file ini tidak perlu diubah. Kalau ingin membuang semua cache lama di
    perangkat pengguna, ganti angka VERSI, juga angka setelah app.js?v= di index.html. */
-const VERSI = "kgd-split-8";
+const VERSI = "kgd-split-9";
 const INTI = [
   "./",
   "index.html",
@@ -15,6 +15,8 @@ const INTI = [
   "fonts/archivo.woff2",
   "app.js",
   "globe.js",
+  "sinkron.js",
+  "firebase-config.js",
   "manifest.webmanifest",
   "icon-192.png",
   "icon-512.png",

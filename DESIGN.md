@@ -88,6 +88,8 @@ Satu keluarga: **Archivo** (grotesk, OFL), disimpan sebagai `fonts/archivo.woff2
 
 **Menu.** PC: kolom kiri 600 px berisi judul, satu tombol utama, pemilih bagian, filter, dan daftar mode. Globe mengisi kolom kanan dan tetap terlihat. Semua mode tampak tanpa menggulir di 1440×900. HP: judul, tombol, globe, lalu daftar mode.
 
+**Settings.** Tombol polos di sebelah tombol utama, membuka dialog berisi sinkronisasi Google. Sebelum masuk: satu penjelasan dan satu tombol. Sesudah masuk: akun, status, dan Sign out.
+
 **Baris mode.** Ikon garis, nama, satu kalimat cara main yang berubah jadi skor terbaik setelah pernah dimainkan, jumlah soal, dan Resume.
 
 **Kuis peta.** Peta memenuhi layar. Tiga pulau: kembali dan judul di kiri atas; skor, waktu, dan menyerah di kanan atas; baris jawaban di bawah. Umpan balik menggantikan kalimat petunjuk di baris yang sama. Cancel dan Random jadi tombol polos di sebelahnya, jadi kotak jawaban memakai hampir seluruh lebar.

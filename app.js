@@ -100,7 +100,6 @@
     again: new Set(),
     timer: 0,
     last: 0,
-    err: "",
   };
   function touch(k) {
     META[k] = Math.max(Date.now(), (META[k] || 0) + 1);
@@ -614,7 +613,7 @@
     renderStats();
     syncUI();
   }
-  for (const ev of ["online", "offline"]) addEventListener(ev, () => ($("#luring").hidden = navigator.onLine));
+  for (const ev of ["online", "offline"]) addEventListener(ev, () => (($("#luring").hidden = navigator.onLine), syncUI()));
   document.addEventListener("click", (e) => {
     const ch = e.target.closest(".chip");
     if (!ch) return;
@@ -690,18 +689,24 @@
   function syncQueue(k) {
     if (!SYNC.col || !SYNC.ready) return;
     SYNC.pend.add(k);
-    clearTimeout(SYNC.timer);
-    SYNC.timer = setTimeout(syncFlush, 1500);
+    syncSoon();
     syncUI();
+  }
+  // paling sering sekali tiap 5 detik, supaya satu kuis panjang tidak menghabiskan kuota tulis harian Firebase
+  function syncSoon() {
+    if (!SYNC.timer) SYNC.timer = setTimeout(syncFlush, 5000);
   }
   function syncFlush() {
     clearTimeout(SYNC.timer);
+    SYNC.timer = 0;
     if (!SYNC.col || !SYNC.ready) return;
     const ks = [...SYNC.pend];
     SYNC.pend.clear();
     ks.forEach((k) => pushKey(k, 0));
   }
   async function pushKey(k, tries) {
+    const col = SYNC.col;
+    if (!col) return;
     if (SYNC.busy.has(k)) {
       SYNC.again.add(k);
       return;
@@ -711,11 +716,12 @@
     let ok = false,
       code = "";
     try {
-      await SYNC.col.doc(k).set({ v: localStorage.getItem(k), t: META[k] || Date.now() });
+      await col.doc(k).set({ v: localStorage.getItem(k), t: META[k] || Date.now() });
       ok = true;
     } catch (e) {
       code = (e && e.code) || "unavailable";
     }
+    if (col !== SYNC.col) return; // sudah keluar dari akun
     SYNC.busy.delete(k);
     if (ok) {
       SYNC.last = Date.now();
@@ -724,15 +730,11 @@
       setTimeout(() => pushKey(k, tries + 1), 1200 + Math.random() * 2500 * (tries + 1));
       return;
     } else if (
-      code === "quota_exceeded" ||
       code === "invalid_argument" ||
-      code === "revoked" ||
-      code === "not_granted" ||
-      code === "capability_disabled" ||
-      code === "capability_removed"
+      code === "permission_denied" ||
+      code === "unauthenticated"
     ) {
       SYNC.mode = "err";
-      SYNC.err = code;
     } else {
       SYNC.pend.add(k);
       SYNC.mode = "slow";
@@ -769,7 +771,8 @@
       if (r.changed) any = true;
       if (r.res !== rRaw) SYNC.pend.add(k);
     }
-    if (!snap.metadata.fromCache && !SYNC.ready) {
+    const baru = !snap.metadata.fromCache && !SYNC.ready;
+    if (baru) {
       SYNC.ready = true;
       const have = new Set(snap.docs.map((d) => d.id));
       for (let i = 0; i < localStorage.length; i++) {
@@ -787,53 +790,28 @@
       saveMeta();
       syncUI();
     }
-    if (SYNC.ready && SYNC.pend.size) syncFlush();
+    if (SYNC.ready && SYNC.pend.size) baru ? syncFlush() : syncSoon();
   }
-  async function syncInit() {
-    let c = window.claude;
-    for (let i = 0; i < 20 && !window.__KGD_STANDALONE && !(c && typeof c.use === "function"); i++) {
-      await new Promise((r) => setTimeout(r, 250));
-      c = window.claude;
-    }
-    if (!(c && typeof c.use === "function")) {
-      SYNC.mode = "local";
-      syncUI();
-      return;
-    }
-    SYNC.mode = "connecting";
-    syncUI();
-    let db = null,
-      uid = null;
-    try {
-      const [d, u] = await Promise.all([c.use("db"), c.use("user")]);
-      db = d;
-      uid = u && typeof u.id === "function" ? await u.id() : null;
-    } catch (e) {}
-    if (!db || !uid) {
-      SYNC.mode = "off";
-      syncUI();
-      return;
-    }
-    try {
-      SYNC.col = db.collection("data/users/" + uid);
-    } catch (e) {
-      SYNC.mode = "off";
-      syncUI();
-      return;
-    }
-    SYNC.slowT = setTimeout(() => {
-      if (!SYNC.ready) {
-        SYNC.mode = "slow";
-        syncUI();
-      }
-    }, 10000);
-    SYNC.col.onSnapshot(onRemote, (e) => {
-      clearTimeout(SYNC.slowT);
-      SYNC.mode = "err";
-      SYNC.err = (e && e.code) || "";
-      syncUI();
-    });
+  /* Akun Google tidak wajib. sinkron.js dan Firebase baru dimuat kalau Settings dibuka, atau kalau pemain
+     sudah pernah masuk di perangkat ini. Tanpa akun, tidak ada yang dikirim ke mana pun. */
+  const google = () =>
+    import("./sinkron.js").then((m) => m.siap({ $, esc, SYNC, SYNCK, META, store, modal, onRemote, syncFlush, syncUI, afterRemote }));
+  function syncInit() {
+    const on = (store.get("kgd:google", null) || {}).on;
+    SYNC.mode = on ? "connecting" : "local";
+    if (on)
+      google()
+        .then((g) => g.mulai())
+        .catch(() => {
+          SYNC.mode = "slow";
+          syncUI();
+        });
   }
+  $("#setBtn").addEventListener("click", () =>
+    google()
+      .then((g) => g.buka())
+      .catch(() => modal('<header><h2>Settings</h2><p class="symsg">Settings couldn’t load. Check your connection and try again.</p></header><footer><button class="btn pri" data-act="close">Close</button></footer>')),
+  );
   function ago(t) {
     const s = (Date.now() - t) / 1000;
     return s < 60
@@ -845,42 +823,20 @@
           : new Date(t).toLocaleDateString("en-US");
   }
   function syncUI() {
-    const dot = $("#syDot"),
-      txt = $("#syTxt");
-    if (!dot) return;
-    const busy = SYNC.pend.size + SYNC.busy.size;
+    const busy = SYNC.pend.size + SYNC.busy.size,
+      mode = SYNC.mode === "ok" && !navigator.onLine ? "slow" : SYNC.mode;
     const M = {
-      init: ["wait", "Checking…"],
-      connecting: ["wait", "Connecting to your Claude account…"],
-      ok: [
-        "ok",
-        busy
-          ? "Synced with your Claude account · saving…"
-          : "Synced with your Claude account" + (SYNC.last ? " · updated " + ago(SYNC.last) : ""),
-      ],
-      slow: [
-        "warn",
-        "Not connected yet. Progress is still saved on this device and will be sent once the connection is back.",
-      ],
-      off: [
-        "warn",
-        "Automatic sync isn't available here (make sure you're signed in to Claude). Progress is still saved on this device.",
-      ],
-      err: [
-        "bad",
-        "Sync stopped" +
-          (SYNC.err === "quota_exceeded" ? " because storage is full" : "") +
-          ". Progress is still saved on this device — reload the page to try again.",
-      ],
+      connecting: ["wait", "Connecting to your Google account…"],
+      ok: ["ok", "Synced with your Google account" + (busy ? " · saving…" : SYNC.last ? " · updated " + ago(SYNC.last) : "")],
+      slow: ["warn", "Not connected. Progress is saved on this device and will sync once the connection is back."],
+      err: ["bad", "Sync stopped. Progress is still saved on this device. Reload the page to try again."],
       local: ["off", "Progress is saved in this device's browser."],
-    }[SYNC.mode] || ["off", ""];
-    dot.className = "sydot " + M[0];
-    txt.textContent = M[1];
-    const standalone = SYNC.mode === "local";
-    $("#sySub").textContent = standalone
-      ? "Progress is saved in each device's browser. To move it to another phone or PC, copy the code (or download the file) and paste it on the other device. Data is merged — the best scores and the most recent records are kept."
-      : "Open this quiz on your phone and PC with the same Claude account: best scores, unfinished quizzes and statistics sync automatically. The progress code below moves data to the standalone version (ZIP file) or back.";
-    $("#syDl").hidden = $("#syUp").hidden = !standalone;
+    }[mode] || ["wait", "Checking…"];
+    // satu di menu, satu lagi di Settings kalau sedang terbuka
+    for (const p of document.querySelectorAll(".systat")) {
+      p.firstElementChild.className = "sydot " + M[0];
+      if (p.lastElementChild.textContent !== M[1]) p.lastElementChild.textContent = M[1];
+    }
   }
   setInterval(() => {
     if (!$("#menu").hidden) syncUI();
@@ -964,7 +920,7 @@
   }
   $("#syCopy").addEventListener("click", async () => {
     const code = await toCode(packJSON());
-    modal(`<header><h2>Progress code</h2><p style="color:var(--mute);margin:8px 0 0">Send this code to your other device (for example by messaging it to yourself), then open the Sync section there and choose <b>Paste code</b>.</p></header>
+    modal(`<header><h2>Progress code</h2><p style="color:var(--mute);margin:8px 0 0">Send this code to your other device (for example by messaging it to yourself), then open this page there and choose <b>Paste code</b>.</p></header>
     <div class="lst"><textarea class="sycode" id="syCode" readonly rows="6" spellcheck="false"></textarea><p class="symsg" id="syMsg">${code.length.toLocaleString("en-US")} characters</p></div>
     <footer><button class="btn" data-act="close">Close</button><button class="btn pri" type="button" id="syDoCopy">Copy</button></footer>`);
     $("#syCode").value = code;

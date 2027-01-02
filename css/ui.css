@@ -127,7 +127,7 @@ p {
 }
 
 /* data kuis gagal dimuat: app.js menaruh pesan merah paling atas. Bagian yang tidak bisa dipakai disembunyikan. */
-body:has(> p:first-child) :is(.utama, .bola, #modes, .lanjut) {
+body:has(> p:first-child) :is(.mulai, .bola, #modes, .lanjut) {
   display: none;
 }
 body > p:first-child {
@@ -172,6 +172,12 @@ h1 {
 .judul p {
   max-width: 44ch;
   color: var(--mute);
+}
+.mulai {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--j2);
 }
 .utama {
   min-height: 52px;
@@ -1302,6 +1308,20 @@ body.learnmode .fb.ok {
   .dlg footer .btn:nth-child(3) {
     flex-basis: 100%;
   }
+}
+.setel {
+  padding: 0 var(--j5) var(--j4);
+  border-top: 1px solid var(--line);
+}
+.setel h3 {
+  margin: var(--j4) 0 var(--j1);
+  font-weight: 600;
+}
+.setel .sub {
+  margin-top: var(--j2);
+}
+.setel .btn {
+  margin-top: var(--j4);
 }
 .sycode {
   width: 100%;

@@ -74,6 +74,7 @@ const LAYAR = {
   lanjutkan: { isi: PROGRES, hash: "a-capitals", diam: (p) => p.waitForTimeout(1800) },
   "kode-progres": { isi: PROGRES, hash: "", lalu: async (p) => { await p.locator("#syCopy").click(); await p.waitForTimeout(300); } },
   "tempel-kode": { isi: PROGRES, hash: "", lalu: async (p) => { await p.locator("#syPaste").click(); await p.locator("#syIn").fill("bukan kode"); await p.locator("#syDoImport").click(); await p.waitForTimeout(300); } },
+  pengaturan: { isi: PROGRES, hash: "", lalu: async (p) => { await p.route("**/firebase-config.js", (r) => r.fulfill({ contentType: "text/javascript", body: 'export const CONFIG = { apiKey: "x", projectId: "x", appId: "x" };' })); await p.locator("#setBtn").click(); await p.locator("#setMasuk").waitFor(); } },
   "hapus-statistik": { isi: PROGRES, hash: "", lalu: (p) => p.locator("#stReset").click() },
   luring: { isi: PROGRES, hash: "", lalu: async (p) => { await p.context().setOffline(true); await p.waitForTimeout(300); } },
   memuat: { hash: "a-map", jaringan: (r) => (/map\.json/.test(r.request().url()) ? 0 : r.continue()), diam: (p) => p.waitForTimeout(700) },

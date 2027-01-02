@@ -156,7 +156,8 @@ test("logika kuis, simpanan, kamera, dan gestur tidak berubah", () => {
   expect(gestur(baru)).toBe(gestur(lama));
   // kunci penyimpanan dan alamat mode
   const kunci = (s) => [...new Set(s.match(/kgd:[a-z0-9]+/g))].sort();
-  expect(kunci(baru)).toEqual(kunci(lama));
+  // satu kunci tambahan yang diminta: penanda akun Google. Kunci progresnya tetap.
+  expect(kunci(baru).filter((k) => k !== "kgd:google")).toEqual(kunci(lama));
   const mode = (s) => s.match(/^    "[ab]-[a-z]+": \{/gm);
   expect(mode(baru)).toEqual(mode(lama));
 });
