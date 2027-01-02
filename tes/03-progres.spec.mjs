@@ -75,6 +75,27 @@ test("5. Practice these hanya berisi soal yang sering salah", async ({ page }) =
   await expect(page.locator("#qScore")).toHaveText("0/4");
 });
 
+test("Most missed: lima teratas, sisanya lewat tombol, latihan tetap memakai semuanya @baru", async ({ page }) => {
+  const cs = daftar("a-map").slice(0, 30).map((e) => e.c);
+  await pasang(page, { "kgd:stats": JSON.stringify({ "a-map": Object.fromEntries(cs.map((c) => [c, [1, 1]])), "a-capitals": { KI: [1, 1] } }), "kgd:stsel": JSON.stringify("a-map") });
+  await buka(page);
+  const baris = page.locator("#stList li"),
+    lagi = page.locator("#stMore");
+  await expect(baris).toHaveCount(5);
+  await lagi.click();
+  await expect(baris).toHaveCount(20);
+  await expect(lagi).toHaveText("Show fewer");
+  await lagi.click();
+  await expect(baris).toHaveCount(5);
+  await expect(lagi).toHaveText("Show all 20");
+  await page.locator("#stSel").selectOption("a-capitals");
+  await expect(baris).toHaveCount(1);
+  await expect(lagi).toBeHidden();
+  await page.locator("#stSel").selectOption("a-map");
+  await page.locator("#stPlay").click();
+  await expect(page.locator("#qScore")).toHaveText("0/20");
+});
+
 test("5. kode progres berisi data yang sama, dan bisa digabung di perangkat lain", async ({ page, browser, baseURL }) => {
   const ls = progresLama(),
     meta = JSON.parse(ls["kgd:meta"]);
